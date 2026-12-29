@@ -1,0 +1,4 @@
+{
+  "extends": "./src/admin/tsconfig.json",
+  "include": ["storefront"]
+}

@@ -1,0 +1,27 @@
+import type { MedusaContainer } from "@medusajs/framework/types"
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+import { SES_NEWSLETTER_MODULE } from "../modules/ses-newsletter"
+import type SesNewsletterModuleService from "../modules/ses-newsletter/service"
+import { sendNewsletterCampaignsWorkflow } from "../workflows/send-campaigns"
+
+export default async function sesNewsletterSendJob(container: MedusaContainer) {
+  const service = container.resolve<SesNewsletterModuleService>(SES_NEWSLETTER_MODULE)
+  if (!service.newsletter.enabled) {
+    return
+  }
+  const [waiting] = await service.listNewsletterCampaigns({ status: ["scheduled", "sending"] }, { take: 1, select: ["id"] })
+  if (!waiting) {
+    return
+  }
+  try {
+    await sendNewsletterCampaignsWorkflow(container).run({ input: {} })
+  } catch (error) {
+    const { message } = error as Error
+    // Another server is sending right now.
+    if (!/lock/i.test(message)) {
+      container.resolve(ContainerRegistrationKeys.LOGGER).error(`Newsletter: sending stopped: ${message}`)
+    }
+  }
+}
+
+export const config = { name: "ses-newsletter-send", schedule: "* * * * *" }

@@ -1,0 +1,93 @@
+{
+  "name": "medusa-plugin-amazon-ses",
+  "version": "0.1.0",
+  "description": "Amazon SES for Medusa v2: transactional emails plus a newsletter with double opt-in, campaigns, bounce handling and one-click unsubscribe.",
+  "license": "MIT",
+  "author": {
+    "name": "appcrates.pl",
+    "url": "https://appcrates.pl"
+  },
+  "homepage": "https://github.com/Fitcrates/medusa-plugins/tree/main/medusa-plugin-amazon-ses#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Fitcrates/medusa-plugins.git",
+    "directory": "medusa-plugin-amazon-ses"
+  },
+  "bugs": {
+    "url": "https://github.com/Fitcrates/medusa-plugins/issues"
+  },
+  "keywords": [
+    "medusa-v2",
+    "medusa-plugin-integration",
+    "medusa-plugin-notification",
+    "medusa",
+    "medusa-plugin",
+    "amazon-ses",
+    "aws-ses",
+    "ses",
+    "email",
+    "newsletter",
+    "email-marketing",
+    "campaigns",
+    "double-opt-in"
+  ],
+  "files": [
+    ".medusa/server",
+    "storefront",
+    "!**/*.map",
+    "!**/__tests__",
+    "README.md",
+    "README.pl.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "exports": {
+    "./package.json": "./package.json",
+    "./workflows": "./.medusa/server/src/workflows/index.js",
+    "./.medusa/server/src/modules/*": "./.medusa/server/src/modules/*/index.js",
+    "./modules/*": "./.medusa/server/src/modules/*/index.js",
+    "./providers/*": "./.medusa/server/src/providers/*/index.js",
+    "./*": "./.medusa/server/src/*.js",
+    "./admin": {
+      "import": "./.medusa/server/src/admin/index.mjs",
+      "require": "./.medusa/server/src/admin/index.js",
+      "default": "./.medusa/server/src/admin/index.js"
+    }
+  },
+  "scripts": {
+    "build": "medusa plugin:build",
+    "dev": "medusa plugin:develop",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p src/admin/tsconfig.json && tsc --noEmit -p tsconfig.storefront.json",
+    "test": "jest",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build"
+  },
+  "dependencies": {
+    "@aws-sdk/client-sesv2": "^3.1198.0"
+  },
+  "peerDependencies": {
+    "@medusajs/admin-sdk": "^2.25.0",
+    "@medusajs/framework": "^2.25.0",
+    "@medusajs/icons": "^2.25.0",
+    "@medusajs/medusa": "^2.25.0",
+    "@medusajs/ui": "^4.3.0",
+    "@tanstack/react-query": "^5.64.0",
+    "react": "^18.0.0 || ^19.0.0",
+    "react-i18next": ">=13.0.0",
+    "react-router-dom": "^6.20.0 || ^7.0.0"
+  },
+  "devDependencies": {
+    "@medusajs/admin-sdk": "2.25.5",
+    "@medusajs/cli": "2.25.5",
+    "@medusajs/framework": "2.25.5",
+    "@medusajs/icons": "2.25.5",
+    "@medusajs/medusa": "2.25.5",
+    "@medusajs/ui": "4.3.7",
+    "@swc/core": "^1.7.28"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

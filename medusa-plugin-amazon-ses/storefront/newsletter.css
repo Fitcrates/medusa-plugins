@@ -1,0 +1,84 @@
+/* Takes the font and colours of your page. Change the variables to match it better. */
+.ses-news {
+  --news-line: color-mix(in srgb, currentColor 30%, transparent);
+  --news-radius: 6px;
+  --news-button: #18181b;
+  --news-button-text: #ffffff;
+
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  max-width: 480px;
+  margin: 0;
+}
+
+.ses-news__label {
+  font-weight: 600;
+}
+
+.ses-news__bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
+
+.ses-news__email,
+.ses-news__button {
+  box-sizing: border-box;
+  min-height: 44px;
+  border-radius: var(--news-radius);
+  font: inherit;
+}
+
+.ses-news__email {
+  flex: 1 1 220px;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--news-line);
+  background: transparent;
+  color: inherit;
+  /* Below 16px iPhones zoom the page. */
+  font-size: max(16px, 1em);
+}
+
+.ses-news__button {
+  padding: 8px 20px;
+  border: 0;
+  background: var(--news-button);
+  color: var(--news-button-text);
+  cursor: pointer;
+}
+
+.ses-news__button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.ses-news :focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.ses-news__button:focus-visible {
+  outline-color: var(--news-button);
+}
+
+.ses-news__consent,
+.ses-news__problem,
+.ses-news__status {
+  margin: 0;
+}
+
+.ses-news__consent {
+  font-size: 0.875em;
+}
+
+.ses-news__problem {
+  font-weight: 600;
+}
+
+.ses-news__problem:empty,
+.ses-news__status:empty {
+  display: none;
+}

@@ -1,0 +1,119 @@
+/* Takes the font and colours of your page. Change the four variables to match it better. */
+.fg-points {
+  --fg-line: color-mix(in srgb, currentColor 22%, transparent);
+  --fg-soft: color-mix(in srgb, currentColor 6%, transparent);
+  --fg-accent: currentColor;
+  --fg-radius: 6px;
+
+  display: grid;
+  gap: 8px;
+}
+
+.fg-points__label {
+  font-weight: 600;
+}
+
+.fg-points__bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.fg-points__search,
+.fg-points__map {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--fg-line);
+  border-radius: var(--fg-radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.fg-points__search {
+  flex: 1 1 240px;
+  min-width: 0;
+  /* Below 16px iPhones zoom the page. */
+  font-size: max(16px, 1em);
+}
+
+.fg-points__map {
+  cursor: pointer;
+}
+
+.fg-points__map:hover,
+.fg-points__point:hover {
+  background: var(--fg-soft);
+}
+
+.fg-points :focus-visible {
+  outline: 2px solid var(--fg-accent);
+  outline-offset: 2px;
+}
+
+.fg-points__status {
+  margin: 0;
+}
+
+.fg-points__status:empty {
+  display: none;
+}
+
+.fg-points__list {
+  max-height: 340px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 1px solid var(--fg-line);
+  border-radius: var(--fg-radius);
+  list-style: none;
+}
+
+.fg-points__list li + li {
+  border-top: 1px solid var(--fg-line);
+}
+
+.fg-points__point {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px;
+  cursor: pointer;
+}
+
+.fg-points__point:has(:checked) {
+  background: var(--fg-soft);
+}
+
+/* The list cuts off an outline drawn outside. */
+.fg-points__point:has(:focus-visible) {
+  outline: 2px solid var(--fg-accent);
+  outline-offset: -2px;
+}
+
+.fg-points__point input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: var(--fg-accent);
+  outline: none !important;
+}
+
+.fg-points__details {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.fg-points__note,
+.fg-points__distance {
+  font-size: 0.875em;
+  opacity: 0.75;
+}
+
+.fg-points__distance {
+  white-space: nowrap;
+}
