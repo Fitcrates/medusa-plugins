@@ -54,9 +54,9 @@ describe("events", () => {
   beforeEach(() => jest.clearAllMocks())
 
   it("blocks an address that doesn't exist", async () => {
-    await send({ eventType: "Bounce", bounce: { bounceType: "Permanent", bouncedRecipients: [{ emailAddress: "Ola <a@b.pl>", diagnosticCode: "550" }] } })
-    expect(record).toHaveBeenCalledWith({ type: "bounced", error: "550" }, { id: "nldel_1", message_id: "m1" })
-    expect(block).toHaveBeenCalledWith(["a@b.pl"], "bounced")
+    await send({ eventType: "Bounce", bounce: { bounceType: "Permanent", bounceSubType: "General", timestamp: "2026-12-29T10:00:00.000Z", bouncedRecipients: [{ emailAddress: "Ola <a@b.pl>", status: "5.1.1", diagnosticCode: "smtp; 550 <a@b.pl> unknown" }] } })
+    expect(record).toHaveBeenCalledWith({ type: "bounced", error: "General 5.1.1" }, { id: "nldel_1", message_id: "m1" })
+    expect(block).toHaveBeenCalledWith(["a@b.pl"], "bounced", new Date("2026-12-29T10:00:00.000Z"))
   })
 
   it("keeps a subscriber whose mailbox is full", async () => {
@@ -67,7 +67,7 @@ describe("events", () => {
 
   it("understands the older notifications too", async () => {
     await send({ notificationType: "Complaint", complaint: { complainedRecipients: [{ emailAddress: "a@b.pl" }] } })
-    expect(block).toHaveBeenCalledWith(["a@b.pl"], "complained")
+    expect(block).toHaveBeenCalledWith(["a@b.pl"], "complained", undefined)
   })
 
   it("ignores the greeting of a new topic", async () => {

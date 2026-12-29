@@ -6,7 +6,7 @@ import type { Parcel } from "../lib/options"
 import { insureCash, packItems } from "../lib/parcels"
 import { buildPayload, missingFields, type Address } from "../lib/payload"
 import { readChoice, type Delivery } from "../lib/services"
-import { shipments, type Shipment } from "../lib/shipments"
+import { adopt, isPaid, readPackageOf, shipments, type Shipment } from "../lib/shipments"
 import { FURGONETKA_MODULE } from "../modules/furgonetka"
 import type FurgonetkaModuleService from "../modules/furgonetka/service"
 
@@ -49,6 +49,17 @@ type Order = {
     }
   }[]
   fulfillments: Fulfillment[]
+}
+
+const STARTED_OVER: Partial<Shipment> = {
+  order_uuid: null,
+  order_sent_at: null,
+  cancel_uuid: null,
+  cancel_requested_at: null,
+  tracking: null,
+  ordered_at: null,
+  synced_at: null,
+  applied_status: null,
 }
 
 const SIZES = ["weight", "length", "width", "height"] as const
@@ -101,12 +112,8 @@ const prepareStep = createStep("prepare-furgonetka-shipment", async (input: Prep
       throw new FurgonetkaError("rejected", "This fulfillment is canceled")
     }
 
-    const existing = await store.find({ fulfillment_id: fulfillment.id })
-    if (existing && !["problem", "draft", "canceled"].includes(existing.status)) {
-      throw new FurgonetkaError("rejected", "This shipment is already ordered, so it can't be changed")
-    }
-
     const { changes = {} } = input
+    const home = await core.home()
     const method =
       order.shipping_methods.find((entry) => entry.shipping_option_id === fulfillment.shipping_option_id) ??
       order.shipping_methods[0]
@@ -114,16 +121,6 @@ const prepareStep = createStep("prepare-furgonetka-shipment", async (input: Prep
       readChoice(fulfillment.data?.furgonetka as Record<string, unknown>) ??
       readChoice(method?.data?.furgonetka as Record<string, unknown>)
     const point = fulfillment.data?.point_id ?? method?.data?.point_id
-    // An order sent with another provider can still go through Furgonetka, once a person picks the carrier.
-    const choice = {
-      service: changes.service ?? existing?.service ?? sold?.service ?? "",
-      delivery: changes.delivery ?? existing?.delivery ?? sold?.delivery ?? ("address" as const),
-      service_id: changes.service ? changes.service_id : (existing?.service_id ?? sold?.service_id),
-    }
-    if (!choice.service) {
-      throw new FurgonetkaError("rejected", "Choose a carrier")
-    }
-
     const lines = fulfillment.items.map((entry) => ({
       quantity: Number(entry.quantity),
       line: order.items.find((item) => item.id === entry.line_item_id),
@@ -135,96 +132,136 @@ const prepareStep = createStep("prepare-furgonetka-shipment", async (input: Prep
       })),
       options
     )
-    const parcels: Parcel[] = changes.parcels ?? existing?.parcels ?? [packed.parcel]
-    if (options.insure && !changes.parcels && !existing && order.currency_code.toLowerCase() === "pln") {
-      parcels[0].value = lines.reduce((sum, { quantity, line }) => sum + Number(line?.unit_price ?? 0) * quantity, 0)
-    }
 
-    const pick = <K extends "point_id" | "contents" | "cod_amount">(key: K, fallback: Shipment[K]): Shipment[K] =>
-      (changes[key] !== undefined ? changes[key] : (existing?.[key] ?? fallback)) as Shipment[K]
-    const cash = pick("cod_amount", null)
-    const fields = {
-      order_id: order.id,
-      environment: options.environment,
-      service: choice.service,
-      service_id: null as number | null,
-      delivery: choice.delivery,
-      point_id: choice.delivery === "point" ? pick("point_id", typeof point === "string" ? point : null) : null,
-      parcels: insureCash(parcels, cash),
-      estimated: changes.parcels ? false : (existing?.estimated ?? packed.estimated),
-      contents: pick("contents", null),
-      cod_amount: cash,
-    }
-
-    // A canceled shipment starts over as a new package.
-    const reusable = existing && existing.status !== "canceled" ? existing.package_id : null
-    let result: Partial<Shipment>
-    try {
-      const serviceId = await core.serviceId({ ...choice, service_id: choice.service_id ?? undefined })
-      fields.service_id = serviceId
-      const payload = buildPayload({
-        options,
-        from: location ? { ...location.address, name: location.name } : null,
-        to: fulfillment.delivery_address?.address_1 ? fulfillment.delivery_address : order.shipping_address,
-        email: order.email,
-        serviceId,
-        delivery: fields.delivery,
-        pointId: fields.point_id,
-        parcels: fields.parcels,
-        contents: fields.contents,
-        // Furgonetka refuses a "#" here.
-        reference: String(order.display_id),
-        codAmount: fields.cod_amount,
-      })
-      let issues: Issue[] = missingFields(payload, fields.delivery)
-      if (!issues.length) {
-        issues = await core.client.validate(payload)
+    /** What the person changed now, else what was saved before, else what the customer chose. */
+    const plan = (existing: Shipment | null) => {
+      // An order sent with another provider can still go through Furgonetka, once a person picks the carrier.
+      const choice = {
+        service: changes.service ?? existing?.service ?? sold?.service ?? "",
+        delivery: changes.delivery ?? existing?.delivery ?? sold?.delivery ?? ("address" as const),
+        service_id: changes.service ? changes.service_id : (existing?.service_id ?? sold?.service_id),
       }
-      if (issues.length) {
-        result = { status: "problem", issues, error: null, package_id: reusable, price_gross: null, price_net: null }
-      } else {
-        const saved = await core.client.savePackage(payload, reusable).catch((error) => {
-          // Somebody removed the draft in the Furgonetka panel.
-          if (error instanceof FurgonetkaError && error.code === "not_found" && reusable) {
-            return core.client.savePackage(payload)
-          }
+      if (!choice.service) {
+        throw new FurgonetkaError("rejected", "Choose a carrier")
+      }
+      const parcels: Parcel[] = changes.parcels ?? existing?.parcels ?? [{ ...packed.parcel }]
+      if (options.insure && !changes.parcels && !existing && order.currency_code.toLowerCase() === "pln") {
+        parcels[0].value = lines.reduce((sum, { quantity, line }) => sum + Number(line?.unit_price ?? 0) * quantity, 0)
+      }
+      const pick = <K extends "point_id" | "contents" | "cod_amount">(key: K, fallback: Shipment[K]): Shipment[K] =>
+        (changes[key] !== undefined ? changes[key] : (existing?.[key] ?? fallback)) as Shipment[K]
+      const cash = pick("cod_amount", null)
+      if (cash && !options.cod) {
+        // Without this the parcel would go out with nobody collecting the money.
+        throw new FurgonetkaError("rejected", "Cash on delivery needs a bank account: set the plugin's cod option")
+      }
+      const fields = {
+        ...home,
+        order_id: order.id,
+        service: choice.service,
+        service_id: null as number | null,
+        delivery: choice.delivery,
+        point_id: choice.delivery === "point" ? pick("point_id", typeof point === "string" ? point : null) : null,
+        parcels: insureCash(parcels, cash),
+        estimated: changes.parcels ? false : (existing?.estimated ?? packed.estimated),
+        contents: pick("contents", null),
+        cod_amount: cash,
+      }
+      return { choice, fields }
+    }
+
+    // The row comes first, so two people preparing the same fulfillment work on one package.
+    let saved = await store.find({ fulfillment_id: fulfillment.id })
+    if (!saved) {
+      try {
+        const { id } = await service.createFurgonetkaShipments({
+          fulfillment_id: fulfillment.id,
+          ...plan(null).fields,
+          status: "problem",
+          error: "The shipment was not prepared to the end. Save it again",
+        } as never)
+        saved = await store.get(id)
+      } catch (error) {
+        saved = await store.find({ fulfillment_id: fulfillment.id })
+        if (!saved) {
           throw error
-        })
-        const price = saved.price ?? (await core.client.package(saved.id)).price
-        result = {
-          status: price ? "draft" : "problem",
-          issues: null,
-          error: price ? null : "Furgonetka gave no price for this shipment",
-          package_id: saved.id,
-          price_gross: price?.gross ?? null,
-          price_net: price?.net ?? null,
-          price_info: price?.info ?? null,
         }
       }
-    } catch (error) {
-      if (!(error instanceof FurgonetkaError)) {
-        throw error
-      }
-      // Kept on the shipment, so the person sees on the order what is wrong.
-      result = { status: "problem", error: describe(error), issues: error.issues, package_id: reusable }
     }
 
-    if (!existing) {
-      const { id } = await service.createFurgonetkaShipments({
-        fulfillment_id: fulfillment.id,
+    const shipment = await store.exclusive(saved.id, async (existing) => {
+      if (!["problem", "draft", "canceled"].includes(existing.status)) {
+        throw new FurgonetkaError("rejected", "This shipment is already ordered, so it can't be changed")
+      }
+      const { choice, fields } = plan(existing)
+      // A canceled shipment starts over as a new package, and so does one from another account.
+      const fresh = existing.status === "canceled" || Boolean(await core.foreign(existing))
+      let reusable = fresh ? null : existing.package_id
+      if (reusable) {
+        const remote = await readPackageOf(core, existing)
+        if (isPaid(remote)) {
+          await adopt(core, existing)
+          throw new FurgonetkaError("rejected", "This shipment was already ordered in the Furgonetka panel, so it can't be changed")
+        }
+        reusable = remote && reusable
+      }
+      let result: Partial<Shipment>
+      try {
+        const serviceId = await core.serviceId({ ...choice, service_id: choice.service_id ?? undefined })
+        fields.service_id = serviceId
+        const payload = buildPayload({
+          options,
+          from: location ? { ...location.address, name: location.name } : null,
+          to: fulfillment.delivery_address?.address_1 ? fulfillment.delivery_address : order.shipping_address,
+          email: order.email,
+          serviceId,
+          delivery: fields.delivery,
+          pointId: fields.point_id,
+          parcels: fields.parcels,
+          contents: fields.contents,
+          // Furgonetka refuses a "#" here.
+          reference: String(order.display_id),
+          codAmount: fields.cod_amount,
+        })
+        let issues: Issue[] = missingFields(payload, fields.delivery)
+        if (!issues.length) {
+          issues = await core.client.validate(payload)
+        }
+        if (issues.length) {
+          result = { status: "problem", issues, error: null, package_id: reusable, price_gross: null, price_net: null }
+        } else {
+          const saved = await core.client.savePackage(payload, reusable)
+          // From here on it is this package, also when the price can't be read.
+          reusable = saved.id
+          const price = saved.price ?? (await core.client.package(saved.id)).price
+          result = {
+            status: price ? "draft" : "problem",
+            issues: null,
+            error: price ? null : "Furgonetka gave no price for this shipment",
+            package_id: saved.id,
+            price_gross: price?.gross ?? null,
+            price_net: price?.net ?? null,
+            price_info: price?.info ?? null,
+          }
+        }
+      } catch (error) {
+        if (!(error instanceof FurgonetkaError)) {
+          throw error
+        }
+        // Kept on the shipment, so the person sees on the order what is wrong.
+        result = { status: "problem", error: describe(error), issues: error.issues, package_id: reusable }
+      }
+
+      const moved = await store.move(existing.id, ["problem", "draft", "canceled"], {
         ...fields,
         ...result,
-      } as never)
-      return new StepResponse(await store.get(id))
-    }
-    const moved = await store.move(existing.id, ["problem", "draft", "canceled"], {
-      ...fields,
-      ...result,
-      ...(existing.status === "canceled"
-        ? { order_uuid: null, cancel_uuid: null, tracking: null, ordered_at: null, synced_at: null }
-        : {}),
+        ...(fresh ? STARTED_OVER : {}),
+        // The number of an order belongs to the package it was made for.
+        ...(result.package_id !== existing.package_id ? { order_uuid: null, order_sent_at: null } : {}),
+      })
+      return moved ?? store.get(existing.id)
     })
-    return new StepResponse(moved ?? (await store.get(existing.id)))
+    return new StepResponse(shipment)
   } catch (error) {
     throw toMedusaError(error)
   }

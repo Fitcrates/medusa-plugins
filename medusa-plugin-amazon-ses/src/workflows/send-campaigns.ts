@@ -12,7 +12,7 @@ const sendStep = createStep("send-newsletter-campaigns", async (_: Record<string
   // One run at a time keeps the speed below the limit of the account, on many servers too.
   const sent = await container
     .resolve(Modules.LOCKING)
-    .execute("ses-newsletter-send", () => newsletter.run(deadline), { timeout: 2 })
+    .execute("ses-newsletter-send", (signal) => newsletter.run(deadline, signal), { timeout: 2 })
   return new StepResponse({ sent })
 })
 

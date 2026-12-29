@@ -15,7 +15,15 @@ type Row = {
   access_token: string | null
   refresh_token: string | null
   expires_at: Date | null
+  company_id: string | null
   company_name: string | null
+  connected_at: Date | null
+}
+
+export type ConnectionStatus = {
+  connected: boolean
+  company_id: string | null
+  company: string | null
   connected_at: Date | null
 }
 
@@ -36,10 +44,11 @@ export class ConnectionStore {
     return this.options.clientSecret ?? ""
   }
 
-  async status(): Promise<{ connected: boolean; company: string | null; connected_at: Date | null }> {
+  async status(): Promise<ConnectionStatus> {
     const row: Row | undefined = await this.db()(TABLE).where({ id: this.options.environment }).first()
     return {
       connected: Boolean(row?.access_token && decrypt(row.access_token, this.secret)),
+      company_id: row?.company_id ?? null,
       company: row?.company_name ?? null,
       connected_at: row?.connected_at ?? null,
     }

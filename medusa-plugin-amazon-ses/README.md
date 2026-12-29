@@ -10,7 +10,7 @@ Newsletter and e-mails for Medusa v2 through [Amazon SES](https://aws.amazon.com
 - **Never twice.** When Amazon's answer is lost, the e-mail is marked as not certain instead of being sent again.
 - **Other e-mails too.** A notification provider for order confirmations and anything else you send from code. You can skip it and keep Resend or another provider for those.
 
-Requires Medusa 2.25 or newer.
+Requires Medusa 2.25 and Node 22.22, or newer.
 
 ## Install
 
@@ -139,7 +139,9 @@ await sdk.client.fetch("/store/newsletter", {
 
 The answer is always `202 { "accepted": true }`, also for an address that is on the list already, so nobody can check who your subscribers are. The person gets an e-mail with a link that is valid for 3 days. Unconfirmed addresses are deleted after 30 days.
 
-Put your form behind a limit of requests or a captcha if robots find it. As a last resort the plugin sends at most `maxConfirmationsPerHour` confirmations, and one per address in 10 minutes.
+Put your form behind a limit of requests or a captcha if robots find it. As a last resort the plugin sends at most `maxConfirmationsPerHour` confirmations an hour, and one per address in 10 minutes. Those over the limit wait up to a day and go out by themselves, as they do when Amazon can't take them.
+
+Consent belongs to the link that confirms it: while one is in the mailbox, another sign-up with this address changes nothing. An address that bounced or reported spam can't be signed up again until somebody chooses **Allow again** on the list of subscribers.
 
 ### Account page
 
@@ -203,7 +205,9 @@ New **wool sweaters** are in the shop.
 
 A link alone in its paragraph becomes a button. For a design of your own choose **Own HTML** and put `{{unsubscribe_url}}` where the link should be.
 
-Sending starts within a minute and goes on in the background, at 80% of the speed your account allows. At the daily limit it waits and goes on by itself.
+Sending starts within a minute and goes on in the background, at 80% of the speed your account allows. A tenth of the daily limit is left for the other e-mails of the shop. At the limit a campaign waits and goes on by itself.
+
+Campaigns need the public `https` address of Medusa in `backendUrl`, because mail programs call it to unsubscribe people. With another address a campaign can't be sent, only a test.
 
 The import takes any CSV file with addresses. People who are on the list already keep their status, so an old file never brings back someone who has unsubscribed.
 
@@ -259,7 +263,7 @@ Medusa allows one provider per channel. To keep another one for order e-mails, l
 | `replyTo` | | |
 | `configurationSet` | | Needed for events |
 | `topicArn` | | SNS topic with the events. Without it the webhook is closed |
-| `backendUrl` | `http://localhost:9000` | Public address of Medusa |
+| `backendUrl` | `http://localhost:9000` | Public address of Medusa. Campaigns need `https` |
 | `templates` | | Functions that make e-mails of the provider |
 | `demo` | `false` | |
 | `timeoutMs` | `15000` | |
@@ -295,7 +299,8 @@ import {
 | `Email address is not verified` | Verify the domain in the same region as `region`. In the sandbox the recipient has to be verified too |
 | `not authorized to perform ses:SendEmail` | The IAM policy doesn't cover this sender or configuration set |
 | Nobody gets the confirmation | Look into the Medusa log and the spam folder. One address gets one confirmation in 10 minutes |
-| A campaign is paused | The reason is on its page. Fix it and press the button to go on |
+| A campaign is paused | The reason is on its page. Fix it and press the button to go on. The share of bounces is then counted from that moment |
+| A campaign can't be sent because of `backendUrl` | Set it to the public `https` address of Medusa |
 | Results stay at zero | The SNS subscription is not confirmed, or `configurationSet` has no event destination |
 | The form doesn't work from the storefront | Add its address to `STORE_CORS` and check the publishable key |
 
@@ -304,7 +309,7 @@ To test bounces and complaints without harm, write to `bounce@simulator.amazonse
 ## Personal data
 
 - For each subscriber the plugin keeps the address, language, source, the words of the consent and dates. No IP address.
-- Deleting a subscriber removes them for good. Results of campaigns hold no addresses.
+- Deleting a subscriber removes them for good. Results of campaigns hold no addresses, also in the reasons of failures.
 - When a customer with an account is deleted in Medusa, their subscription is deleted too.
 
 With more than one instance of Medusa, use a locking module that is shared between them (Redis or Postgres).

@@ -1,6 +1,6 @@
 import type { Knex } from "@medusajs/framework/mikro-orm/knex"
 import { FurgonetkaClient, type Point, type Price } from "./client"
-import { ConnectionStore } from "./connection"
+import { ConnectionStore, type ConnectionStatus } from "./connection"
 import { demoFetch } from "./demo"
 import { FurgonetkaError } from "./errors"
 import { parseOptions, type FurgonetkaOptions } from "./options"
@@ -8,6 +8,16 @@ import type { PackagePayload } from "./payload"
 import { resolveServiceId, type AccountService, type ServiceChoice } from "./services"
 
 const MINUTE = 60_000
+/** A customer waits for these answers in the checkout, so they can't take as long as buying a label. */
+const CHECKOUT_PATIENCE_MS = 8000
+
+export function inCheckout<T>(work: Promise<T>, patience = CHECKOUT_PATIENCE_MS): Promise<T> {
+  let timer: NodeJS.Timeout
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new FurgonetkaError("unknown_outcome", "Furgonetka is not answering")), patience)
+  })
+  return Promise.race([work, late]).finally(() => clearTimeout(timer))
+}
 
 /** A small cache of answers that many shoppers ask for: points, prices and the list of services. */
 class Memo {
@@ -107,13 +117,39 @@ export class FurgonetkaCore {
     this.memo.clear()
   }
 
-  async status(): Promise<{ connected: boolean; company: string | null; connected_at: Date | null }> {
+  async status(): Promise<ConnectionStatus> {
     if (!this.enabled) {
-      return { connected: false, company: null, connected_at: null }
+      return { connected: false, company_id: null, company: null, connected_at: null }
     }
     return this.options.demo
-      ? { connected: true, company: "Demo", connected_at: null }
+      ? { connected: true, company_id: null, company: "Demo", connected_at: null }
       : this.connection.status()
+  }
+
+  /** Where new shipments are made. A package number means nothing in another environment or account. */
+  async home(): Promise<{ environment: string; company_id: string | null }> {
+    return {
+      environment: this.options.demo ? "demo" : this.options.environment,
+      company_id: (await this.status()).company_id,
+    }
+  }
+
+  /** Why this shipment can't be touched through the current connection, or `null` when it can. */
+  async foreign(shipment: { environment: string; company_id: string | null }): Promise<string | null> {
+    const { environment, company_id } = await this.home()
+    if (shipment.environment !== environment) {
+      return `This shipment was made in another environment (${shipment.environment}), and now the plugin works in ${environment}`
+    }
+    return shipment.company_id && company_id && shipment.company_id !== company_id
+      ? "This shipment was made in another Furgonetka account than the one connected now"
+      : null
+  }
+
+  async assertOwn(shipment: { environment: string; company_id: string | null }): Promise<void> {
+    const problem = await this.foreign(shipment)
+    if (problem) {
+      throw new FurgonetkaError("rejected", problem)
+    }
   }
 
   /* Services, points and prices */

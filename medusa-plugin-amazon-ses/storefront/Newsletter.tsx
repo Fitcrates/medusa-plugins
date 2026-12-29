@@ -98,7 +98,8 @@ export function NewsletterForm({ source, ...shared }: Shared & { source?: string
   }
   const problem = state === "invalid" || state === "failed" ? t[state] : null
   return (
-    <form className="ses-news" onSubmit={submit}>
+    // "post", so a click before the page is ready doesn't put the e-mail in the address bar.
+    <form className="ses-news" method="post" onSubmit={submit}>
       <label className="ses-news__label" htmlFor={`${id}-email`}>
         {t.email}
       </label>

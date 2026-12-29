@@ -14,7 +14,7 @@ const V2 = "application/vnd.furgonetka.v2+json"
 
 export type Tokens = { access_token: string; refresh_token: string; expires_at: Date }
 
-export type Price = { gross: number; net: number; info: string | null }
+export type Price = { gross: number; net: number | null; info: string | null }
 
 export type RemotePackage = {
   id: string
@@ -102,11 +102,15 @@ export class FurgonetkaClient {
     })
     const data: any = await response.json().catch(() => null)
     // Never put this answer in an error: it can hold a token.
-    if (response.status >= 500) {
-      throw new FurgonetkaError("unknown_outcome", "Furgonetka's sign-in is not answering")
-    }
-    if (!response.ok || !data?.access_token || !data.refresh_token) {
+    if (response.status === 400 || response.status === 401) {
       throw new FurgonetkaError("not_connected", "Furgonetka refused the sign-in. Connect the account again")
+    }
+    if (response.status === 429) {
+      throw new FurgonetkaError("rate_limited", "Too many requests to Furgonetka, try again in a moment")
+    }
+    // Only a clear refusal above may end the connection; anything else is a passing problem.
+    if (!response.ok || !data?.access_token || !data.refresh_token) {
+      throw new FurgonetkaError("unknown_outcome", "Furgonetka's sign-in is not answering")
     }
     return {
       access_token: data.access_token,
@@ -203,14 +207,18 @@ export class FurgonetkaClient {
     })
     const entries: any[] = data?.services_prices ?? []
     const entry = entries.find((candidate) => !service.id || candidate.service_id === service.id)
-    if (!entry?.available || !entry.pricing) {
+    if (!entry?.available) {
       throw new FurgonetkaError(
-        "rejected",
+        "unavailable",
         "The carrier can't take this parcel",
         readIssues({ errors: entry?.errors })
       )
     }
-    return readPrice(entry.pricing)!
+    const price = readPrice(entry.pricing)
+    if (!price) {
+      throw new FurgonetkaError("unknown_outcome", "Furgonetka gave no price")
+    }
+    return price
   }
 
   /* Shipments */
@@ -396,12 +404,13 @@ export function readIssues(data: any): Issue[] {
 const readStatus = (status: unknown): CommandStatus["status"] =>
   status === "successful" || status === "partial_success" ? "successful" : status === "error" ? "error" : "pending"
 
+/** `null` for a missing amount. It must never turn into a zero, which is what `Number(null)` gives. */
+const readAmount = (value: unknown): number | null =>
+  value != null && value !== "" && Number.isFinite(Number(value)) ? Number(value) : null
+
 function readPrice(pricing: any): Price | null {
-  const gross = Number(pricing?.price_gross)
-  const net = Number(pricing?.price_net)
-  return pricing?.price_gross == null || !Number.isFinite(gross)
-    ? null
-    : { gross, net: Number.isFinite(net) ? net : gross, info: pricing.price_info || null }
+  const gross = readAmount(pricing?.price_gross)
+  return gross === null ? null : { gross, net: readAmount(pricing.price_net), info: pricing.price_info || null }
 }
 
 function readPackage(data: any): RemotePackage {
@@ -416,7 +425,8 @@ function readPackage(data: any): RemotePackage {
       number: entry.package_no ? String(entry.package_no) : null,
       state: entry.state ?? null,
       description: entry.state_description ?? null,
-      url: entry.tracking_url ?? null,
+      // It becomes a link in the admin and in the e-mail to the customer.
+      url: /^https:\/\//i.test(entry.tracking_url ?? "") ? String(entry.tracking_url) : null,
     })),
   }
 }

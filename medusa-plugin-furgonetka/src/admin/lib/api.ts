@@ -55,6 +55,8 @@ export type Shipment = {
   tracking: { number: string; url: string | null; description: string | null }[] | null
   error: string | null
   issues: { path: string; message: string }[] | null
+  /** Being prepared, ordered or checked at this moment. */
+  busy?: boolean
 }
 export type Choice = {
   id: string
@@ -67,7 +69,7 @@ export type OrderState = {
   enabled: boolean
   connected: boolean
   cod: boolean
-  fulfillments: { id: string; shipped: boolean; ours: boolean }[]
+  fulfillments: { id: string; shipped: boolean; canceled: boolean; ours: boolean }[]
   shipments: Shipment[]
   choices: Choice[]
   carriers: Record<string, string>

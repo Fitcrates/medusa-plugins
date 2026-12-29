@@ -98,7 +98,7 @@ const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"'
 export const htmlToText = (html: string) =>
   html
     .replace(/<(style|script|head|title)[\s\S]*?<\/\1>/gi, "")
-    .replace(/<a\b[^>]*href="(https?:[^"]+|\{\{\w+\}\})"[^>]*>([\s\S]*?)<\/a>/gi, "$2 ($1)")
+    .replace(/<a\b[^>]*?href=(["'])(https?:.+?|\{\{\w+\}\})\1[^>]*>([\s\S]*?)<\/a>/gi, "$3 ($2)")
     .replace(/<(br|\/p|\/div|\/h\d|\/li|\/tr)\b[^>]*>/gi, "\n")
     .replace(/<[^>]+>/g, "")
     .replace(/&(#?\w+);/g, (whole, name) => ENTITIES[name] ?? whole)

@@ -7,7 +7,7 @@ import type FurgonetkaModuleService from "../modules/furgonetka/service"
 const cancelStep = createStep("cancel-furgonetka-shipment", async (input: { id: string }, { container }) => {
   const { core } = container.resolve<FurgonetkaModuleService>(FURGONETKA_MODULE)
   try {
-    return new StepResponse(await cancelShipment(core, await shipments(core).get(input.id)))
+    return new StepResponse(await shipments(core).exclusive(input.id, (shipment) => cancelShipment(core, shipment)))
   } catch (error) {
     throw toMedusaError(error)
   }

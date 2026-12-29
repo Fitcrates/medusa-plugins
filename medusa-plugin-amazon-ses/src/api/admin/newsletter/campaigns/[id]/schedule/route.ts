@@ -5,10 +5,13 @@ import type { Schedule } from "../../../../../validators"
 
 /** Without a date it goes out within a minute. */
 export async function POST(req: MedusaRequest<Schedule>, res: MedusaResponse) {
-  const { campaigns, subscribers, options } = newsletterOf(req)
+  const { campaigns, subscribers, campaignProblem } = newsletterOf(req)
   const { subject, content, locale } = await campaigns.get(req.params.id)
   const refuse = (message: string) => new MedusaError(MedusaError.Types.INVALID_DATA, message)
-  if (!options.from || !subject.trim() || !content.trim()) {
+  if (campaignProblem) {
+    throw refuse(campaignProblem)
+  }
+  if (!subject.trim() || !content.trim()) {
     throw refuse("The campaign needs a subject and content")
   }
   const { scheduled_at = new Date() } = req.validatedBody

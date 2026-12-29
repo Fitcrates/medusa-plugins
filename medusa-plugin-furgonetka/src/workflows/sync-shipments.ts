@@ -1,8 +1,7 @@
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { createStep, createWorkflow, StepResponse, WorkflowResponse } from "@medusajs/framework/workflows-sdk"
-import type { FurgonetkaCore } from "../lib/core"
 import { describe, FurgonetkaError, toMedusaError } from "../lib/errors"
-import { adoptOrdered, refreshShipment, settleOrder, shipments, type Shipment } from "../lib/shipments"
+import { checkShipment, shipments } from "../lib/shipments"
 import { FURGONETKA_MODULE } from "../modules/furgonetka"
 import type FurgonetkaModuleService from "../modules/furgonetka/service"
 import { applyToOrder } from "./apply-tracking"
@@ -13,36 +12,25 @@ export type SyncShipmentsInput = { id?: string }
 const BATCH = 50
 const CHECK_EVERY_MS = 25 * 60_000
 
-function check(core: FurgonetkaCore, shipment: Shipment): Promise<Shipment> {
-  switch (shipment.status) {
-    case "draft":
-      return adoptOrdered(core, shipment)
-    case "ordering":
-      return settleOrder(core, shipment)
-    case "ordered":
-    case "in_transit":
-      return refreshShipment(core, shipment)
-    default:
-      return Promise.resolve(shipment)
-  }
-}
-
 const syncStep = createStep("sync-furgonetka-shipments", async (input: SyncShipmentsInput, { container }) => {
   const { core } = container.resolve<FurgonetkaModuleService>(FURGONETKA_MODULE)
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
   const store = shipments(core)
 
   const run = async () => {
-    const due = input.id ? [await store.get(input.id)] : await store.due(BATCH, new Date(Date.now() - CHECK_EVERY_MS))
+    const due = input.id
+      ? [await store.get(input.id)]
+      : await store.due(BATCH, new Date(Date.now() - CHECK_EVERY_MS), await core.home())
     let checked = 0
     for (const entry of due) {
       try {
-        const fresh = await check(core, entry)
-        await applyToOrder(container, fresh).catch(async (error) => {
-          // A delivered shipment is not checked any more, so keep it on its way until Medusa knows too.
-          await store.move(fresh.id, ["delivered"], { status: "in_transit" })
-          throw error
-        })
+        await store.touch(entry.id)
+        // The job doesn't wait for a shipment that somebody works on: it comes back to it.
+        await store.exclusive(
+          entry.id,
+          async (shipment) => applyToOrder(container, await checkShipment(core, shipment)),
+          input.id ? undefined : 0
+        )
         checked++
       } catch (error) {
         if (input.id) {

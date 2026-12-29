@@ -20,7 +20,7 @@ const COLORS = {
 } as const
 
 /** Furgonetka's message about the carrier's terms is meant for programmers, so only its link is used. */
-const termsUrl = (message: string) => message.match(/https:\/\/\S*furgonetka\.pl\/konto\/regulaminy/)?.[0]
+const termsUrl = (message: string) => message.match(/https:\/\/(?:[a-z]+\.)?furgonetka\.pl\/konto\/regulaminy/)?.[0]
 
 const FurgonetkaOrderWidget = ({ data: order }: DetailWidgetProps<AdminOrder>) => {
   const { t, i18n } = useTranslation("furgonetka")
@@ -36,10 +36,10 @@ const FurgonetkaOrderWidget = ({ data: order }: DetailWidgetProps<AdminOrder>) =
     queryKey: [...key, order.fulfillments?.map((entry) => entry.id + (entry.canceled_at ?? "")).join()],
     queryFn: () => api<OrderState>(`/orders/${order.id}`),
     refetchInterval: ({ state: { data, dataUpdateCount } }) => {
-      const ordering = data?.shipments.some((entry) => entry.status === "ordering")
+      const ordering = data?.shipments.some((entry) => entry.status === "ordering" || entry.busy)
       // The draft appears a moment after the fulfillment.
       const expected = data?.fulfillments.some(
-        (entry) => entry.ours && !entry.shipped && !data.shipments.some((sent) => sent.fulfillment_id === entry.id)
+        (entry) => entry.ours && !entry.shipped && !entry.canceled && !data.shipments.some((sent) => sent.fulfillment_id === entry.id)
       )
       return data?.connected && (ordering || (expected && dataUpdateCount < 10)) ? 3000 : false
     },
@@ -130,20 +130,26 @@ const FurgonetkaOrderWidget = ({ data: order }: DetailWidgetProps<AdminOrder>) =
         </Text>
       )}
 
-      {rows.map(({ id, number, shipment, shipped }) => {
+      {rows.map(({ id, number, shipment, shipped, canceled }) => {
         const editable =
-          state.connected && !shipped && (!shipment || ["problem", "draft", "canceled"].includes(shipment.status))
-        const messages = [
-          ...(shipment?.error ? [shipment.error] : []),
-          ...(shipment?.issues ?? []).map((issue) => (issue.path ? `${issue.path}: ${issue.message}` : issue.message)),
-        ]
+          state.connected && !shipped && !canceled && !shipment?.busy && (!shipment || ["problem", "draft", "canceled"].includes(shipment.status))
+        const messages = shipment?.busy
+          ? []
+          : [
+              ...(shipment?.error ? [shipment.error] : []),
+              ...(shipment?.issues ?? []).map((issue) => (issue.path ? `${issue.path}: ${issue.message}` : issue.message)),
+            ]
         return (
           <div key={id} className="flex flex-col gap-y-3 px-6 py-4">
             <div className="flex items-center justify-between gap-x-4">
               <Text size="small" weight="plus">
                 {t("order.fulfillment", { number })}
               </Text>
-              {shipment && <StatusBadge color={COLORS[shipment.status]}>{t(`status.${shipment.status}`)}</StatusBadge>}
+              {shipment && (
+                <StatusBadge color={shipment.busy ? "grey" : COLORS[shipment.status]}>
+                  {t(shipment.busy ? "status.busy" : `status.${shipment.status}`)}
+                </StatusBadge>
+              )}
             </div>
 
             {shipment && (
@@ -161,6 +167,11 @@ const FurgonetkaOrderWidget = ({ data: order }: DetailWidgetProps<AdminOrder>) =
                 ]
                   .filter(Boolean)
                   .join(", ")}
+              </Text>
+            )}
+            {canceled && (
+              <Text size="small" className="text-ui-tag-orange-text">
+                {t("order.leftover")}
               </Text>
             )}
             {shipment?.estimated && editable && (

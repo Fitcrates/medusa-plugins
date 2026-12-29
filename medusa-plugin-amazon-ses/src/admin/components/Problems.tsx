@@ -13,6 +13,7 @@ export function Problems({ status }: { status: Status }) {
     // A key that may only send can't read the account, and that is fine.
     status.problem && !/not authorized/i.test(status.problem) && status.problem,
     account && !account.sending && t("problems.sending"),
+    status.campaign_problem && t("problems.backendUrl"),
     status.verified === false && t("problems.unverified", { from: status.from }),
   ].filter(Boolean)
   const warnings = [

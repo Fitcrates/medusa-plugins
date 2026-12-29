@@ -27,13 +27,22 @@ export type Campaign = {
   scheduled_at: Date | null
   started_at: Date | null
   finished_at: Date | null
+  resumed_at: Date | null
   note: string | null
 }
 
 const CONFIRM_LIFETIME_MS = 3 * 24 * 3600_000
 /** One confirmation per address in this time, however often the form is sent. */
 const CONFIRM_PAUSE_MS = 10 * 60_000
+/** A confirmation that could not go out for so long would only surprise the person. */
+const CONFIRM_WAIT_MS = 24 * 3600_000
 const FORGET_PENDING_MS = 30 * 24 * 3600_000
+/** SES and the database may differ by a moment. */
+const CLOCK_SKEW_MS = 5 * 60_000
+/** Who can subscribe. A bounced or complained address comes back only when a person in the admin allows it. */
+const OPEN: SubscriberStatus[] = ["pending", "unsubscribed"]
+
+const NO_CONFIRMATION = { confirm_hash: null, confirm_requested_at: null }
 
 /** The indexes cover only rows that are not deleted, so every query has to say that it wants those. */
 const live = (db: Knex, table: string): Knex.QueryBuilder => db(table).whereNull("deleted_at")
@@ -42,6 +51,9 @@ const hash = (value: string) => createHash("sha256").update(value).digest("hex")
 const token = () => randomBytes(32).toString("base64url")
 const newId = (prefix: string) => `${prefix}_${randomUUID().replaceAll("-", "")}`
 const ago = (ms: number) => new Date(Date.now() - ms)
+
+/** Reasons are kept after a person is erased, so they must not hold the address. */
+export const withoutAddresses = (text: string) => text.replace(/[^\s<>"'(),;:]+@[^\s<>"'(),;:]+/g, "[address]").slice(0, 300)
 
 export const normalizeEmail = (email: string) => email.trim().toLowerCase()
 
@@ -70,17 +82,22 @@ export class SubscriberStore {
   /**
    * Records the wish. With `confirmed` the address is subscribed at once, otherwise the status stays
    * as it was until the person confirms it from their mailbox.
+   *
+   * A link confirms the words saved with it. So while a fresh one is in the mailbox, another try changes
+   * nothing, and later the new words come together with a new link and the old one stops working.
    */
   async request(input: SubscribeInput, confirmed: boolean): Promise<{ subscriber: Subscriber; changed: boolean }> {
     const now = new Date()
     const consent = {
-      // A second try without them must not wipe the proof.
-      ...(input.source ? { source: input.source } : {}),
-      ...(input.consent_text ? { consent_text: input.consent_text } : {}),
+      source: input.source || null,
+      consent_text: input.consent_text || null,
       consented_at: now,
+      confirm_hash: null,
       ...(normalizeLocale(input.locale) ? { locale: normalizeLocale(input.locale) } : {}),
       ...(input.customer_id ? { customer_id: input.customer_id } : {}),
-      ...(confirmed ? { status: "subscribed", unsubscribed_at: null } : {}),
+      ...(confirmed
+        ? { status: "subscribed", confirmed_at: now, unsubscribed_at: null, confirm_requested_at: null }
+        : { confirmed_at: null, confirm_requested_at: now }),
     }
     const email = normalizeEmail(input.email)
     const [created] = await this.table
@@ -91,40 +108,58 @@ export class SubscriberStore {
     if (created) {
       return { subscriber: created, changed: true }
     }
-    const [updated] = await this.table
-      .where({ email })
-      .whereNot({ status: "subscribed" })
-      .update({ ...consent, updated_at: now })
-      .returning("*")
+    const known = this.table.where({ email }).whereIn("status", OPEN)
+    if (!confirmed) {
+      void known.where((query) => query.whereNull("confirm_sent_at").orWhere("confirm_sent_at", "<", ago(CONFIRM_PAUSE_MS)))
+    }
+    const [updated] = await known.update({ ...consent, updated_at: now }).returning("*")
     return updated
       ? { subscriber: updated, changed: true }
       : { subscriber: (await this.byEmail(email))!, changed: false }
   }
 
-  /** A fresh token for the confirmation, or `null` when one was sent a moment ago or it is not needed. */
-  async issueConfirmation(id: string, perHour: number): Promise<{ subscriber: Subscriber; token: string } | "too_many" | null> {
-    const [{ count }] = await live(this.db(), SUBSCRIBERS).where("confirm_sent_at", ">", ago(3600_000)).count()
-    if (Number(count) >= perHour) {
-      return "too_many"
-    }
-    const value = token()
-    const [row] = await this.table
-      .where({ id })
-      .whereNot({ status: "subscribed" })
-      .where((query) => query.whereNull("confirm_sent_at").orWhere("confirm_sent_at", "<", ago(CONFIRM_PAUSE_MS)))
-      .update({
-        confirm_hash: hash(value),
-        confirm_expires_at: new Date(Date.now() + CONFIRM_LIFETIME_MS),
-        confirm_sent_at: new Date(),
-        updated_at: new Date(),
-      })
-      .returning("*")
-    return row ? { subscriber: row, token: value } : null
+  /** Whose confirmation has not gone out yet, the longest waiting first. */
+  async waitingForConfirmation(limit: number): Promise<string[]> {
+    const rows = await this.table
+      .select("id")
+      .whereIn("status", OPEN)
+      .where("confirm_requested_at", ">", ago(CONFIRM_WAIT_MS))
+      .orderBy("confirm_requested_at")
+      .limit(limit)
+    return rows.map((row: { id: string }) => row.id)
   }
 
-  /** After an e-mail that surely did not go out, so the next try is not held back. */
-  async withdrawConfirmation(id: string): Promise<void> {
-    await this.table.where({ id }).update({ confirm_sent_at: null, confirm_hash: null })
+  /** A fresh token for a confirmation that waits, or `null` when it has gone out already. */
+  async issueConfirmation(id: string, perHour: number): Promise<{ subscriber: Subscriber; token: string } | "too_many" | null> {
+    return this.db().transaction(async (trx) => {
+      // One at a time, or many sign-ups at once would all fit under the limit.
+      await trx.raw("select pg_advisory_xact_lock(hashtext('ses-newsletter-confirmations'))")
+      const [{ count }] = await live(trx, SUBSCRIBERS).where("confirm_sent_at", ">", ago(3600_000)).count()
+      if (Number(count) >= perHour) {
+        return "too_many"
+      }
+      const value = token()
+      const [row] = await live(trx, SUBSCRIBERS)
+        .where({ id })
+        .whereIn("status", OPEN)
+        .whereNotNull("confirm_requested_at")
+        .update({
+          confirm_hash: hash(value),
+          confirm_expires_at: new Date(Date.now() + CONFIRM_LIFETIME_MS),
+          confirm_sent_at: new Date(),
+          confirm_requested_at: null,
+        })
+        .returning("*")
+      return row ? { subscriber: row, token: value } : null
+    })
+  }
+
+  /** After an e-mail that surely did not go out: the job tries again. */
+  async requeueConfirmation(value: string): Promise<void> {
+    await this.table
+      .where({ confirm_hash: hash(value) })
+      .whereIn("status", OPEN)
+      .update({ confirm_sent_at: null, confirm_hash: null, confirm_requested_at: this.db().ref("consented_at") })
   }
 
   async byConfirmToken(value: string): Promise<Subscriber | null> {
@@ -138,7 +173,7 @@ export class SubscriberStore {
     const [row] = await this.table
       .where(link)
       .where("confirm_expires_at", ">", new Date())
-      .whereNot({ status: "subscribed" })
+      .whereIn("status", OPEN)
       .update({ status: "subscribed", confirmed_at: new Date(), unsubscribed_at: null, updated_at: new Date() })
       .returning("*")
     if (row) {
@@ -157,23 +192,36 @@ export class SubscriberStore {
     const [row] = await this.table
       .where(where)
       .whereIn("status", ["pending", "subscribed"])
-      .update({ status: "unsubscribed", unsubscribed_at: new Date(), confirm_hash: null, updated_at: new Date() })
+      .update({ status: "unsubscribed", unsubscribed_at: new Date(), ...NO_CONFIRMATION, updated_at: new Date() })
       .returning("*")
     if (row) {
       return { subscriber: row, changed: true }
     }
     // A link waiting in the mailbox must not bring the person back either.
-    await this.table.where(where).update({ confirm_hash: null })
+    await this.table.where(where).update(NO_CONFIRMATION)
     const known = await this.table.where(where).first()
     return known ? { subscriber: known, changed: false } : null
   }
 
-  /** After a hard bounce or a complaint, whatever e-mail of the shop caused it. */
-  async block(emails: string[], status: "bounced" | "complained"): Promise<void> {
+  /**
+   * After a hard bounce or a complaint, whatever e-mail of the shop caused it. Amazon may bring the same
+   * event again hours later, so one from before the person last subscribed counts no more.
+   */
+  async block(emails: string[], status: "bounced" | "complained", at = new Date()): Promise<void> {
     await this.table
       .whereIn("email", emails.map(normalizeEmail))
       .whereNot({ status: "complained" })
-      .update({ status, unsubscribed_at: new Date(), confirm_hash: null, updated_at: new Date() })
+      .whereRaw("coalesce(confirmed_at, consented_at, created_at) <= ?", [new Date(at.getTime() + CLOCK_SKEW_MS)])
+      .update({ status, unsubscribed_at: new Date(), ...NO_CONFIRMATION, updated_at: new Date() })
+  }
+
+  /** The person may sign up again. It subscribes nobody by itself. */
+  async unblock(id: string): Promise<boolean> {
+    const changed = await this.table
+      .where({ id })
+      .whereIn("status", ["bounced", "complained"])
+      .update({ status: "unsubscribed", confirm_sent_at: null, updated_at: new Date() })
+    return changed > 0
   }
 
   /** People who agreed elsewhere. Nobody who has unsubscribed or bounced comes back this way. */
@@ -302,7 +350,14 @@ export class CampaignStore {
     const rows: { id: string; subscriber_id: string }[] = await live(this.db(), DELIVERIES)
       .whereIn(
         "id",
-        live(this.db(), DELIVERIES).select("id").where({ campaign_id: campaignId, status: "queued" }).limit(limit).forUpdate().skipLocked()
+        live(this.db(), DELIVERIES)
+          .select("id")
+          .where({ campaign_id: campaignId, status: "queued" })
+          // Somebody may have pressed "Pause" a moment ago.
+          .whereExists(live(this.db(), CAMPAIGNS).select("id").where({ id: campaignId, status: "sending" }))
+          .limit(limit)
+          .forUpdate()
+          .skipLocked()
       )
       .update({ status: "sending", updated_at: new Date() })
       .returning(["id", "subscriber_id"])
@@ -317,7 +372,22 @@ export class CampaignStore {
       .where({ id })
       // An event of SES may have come first and knows better.
       .where({ status: "sending" })
-      .update({ ...values, ...(values.status === "sent" ? { sent_at: new Date() } : {}), updated_at: new Date() })
+      .update({
+        ...values,
+        ...(values.error ? { error: withoutAddresses(values.error) } : {}),
+        ...(values.status === "sent" ? { sent_at: new Date() } : {}),
+        updated_at: new Date(),
+      })
+  }
+
+  /** Since `since`, so a campaign that a person resumed is judged by what it sends from then on. */
+  async bounces(id: string, since: Date | null): Promise<{ sent: number; bounced: number }> {
+    const sent = live(this.db(), DELIVERIES).where({ campaign_id: id }).whereNotNull("sent_at")
+    if (since) {
+      void sent.where("sent_at", ">", since)
+    }
+    const [row] = await sent.select(this.db().raw("count(*)::int as sent, count(*) filter (where status = 'bounced')::int as bounced"))
+    return row as never
   }
 
   /** What a stopped server left behind. Nobody knows whether these e-mails went out. */
@@ -377,7 +447,7 @@ export class CampaignStore {
       .whereIn("status", before)
       .update({
         status: event.type,
-        ...(event.error ? { error: event.error } : {}),
+        ...(event.error ? { error: withoutAddresses(event.error) } : {}),
         sent_at: this.db().raw("coalesce(sent_at, now())"),
         ...(where.message_id ? { message_id: where.message_id } : {}),
         updated_at: now,

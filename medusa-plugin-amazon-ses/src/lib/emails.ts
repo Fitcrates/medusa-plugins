@@ -71,7 +71,8 @@ export function renderCampaign(campaign: CampaignContent, options: SesOptions, l
     const extra = own.includes(UNSUBSCRIBE) ? "" : `<div style="padding:24px;text-align:center">${footer(texts, brand)}</div>`
     const end = own.search(/<\/body>/i)
     const html = end < 0 ? own + extra : own.slice(0, end) + extra + own.slice(end)
-    return { subject, html, text: htmlToText(html) }
+    const text = htmlToText(html)
+    return { subject, html, text: text.includes(UNSUBSCRIBE) ? text : `${text}\n\n--\n${plainFooter}` }
   }
   return {
     subject,

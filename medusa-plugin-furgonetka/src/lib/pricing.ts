@@ -17,5 +17,8 @@ export function fromPln(amount: number, currency: string, pricing: Pick<Pricing,
 
 export function customerPrice(price: Price, currency: string, pricing: Pricing): number {
   const base = pricing.basis === "gross" ? price.gross : price.net
+  if (base === null) {
+    throw new FurgonetkaError("unknown_outcome", "Furgonetka gave no net price")
+  }
   return fromPln(base * (1 + pricing.markupPercent / 100) + pricing.markupAmount, currency, pricing)
 }

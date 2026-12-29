@@ -27,9 +27,33 @@ describe("client", () => {
       },
     })
     await expect(fakeClient(api).price(payload, { id: 5, code: "dpd" })).rejects.toMatchObject({
-      code: "rejected",
+      code: "unavailable",
       issues: [{ path: "parcels.0.weight", message: "Too heavy" }],
     })
+  })
+
+  it("never takes a missing price for zero", async () => {
+    const pricing = (value: object) =>
+      fakeClient(fakeApi({ "POST /packages/calculate-price": { body: { services_prices: [{ available: true, pricing: value }] } } })).price(payload, { id: null, code: "dpd" })
+    expect(await pricing({ price_gross: 25, price_net: null })).toEqual({ gross: 25, net: null, info: null })
+    await expect(pricing({ price_gross: null, price_net: 20 })).rejects.toMatchObject({ code: "unknown_outcome" })
+  })
+
+  it("follows only https links to tracking", async () => {
+    const parcels = ["https://t.pl/1", "javascript:alert(1)", null].map((tracking_url) => ({ package_no: "1", tracking_url }))
+    const { parcels: read } = await fakeClient(fakeApi({ "GET /packages/7": { body: { package_id: 7, state: "ordered", parcels } } })).package("7")
+    expect(read.map((entry) => entry.url)).toEqual(["https://t.pl/1", null, null])
+  })
+
+  it("ends the connection only after a clear refusal", async () => {
+    const outcome = (status: number, body = {}) =>
+      fakeClient(fakeApi({ "POST /oauth/token": { status, body } })).refreshTokens("r").catch((error) => error.code)
+    expect(await outcome(400)).toBe("not_connected")
+    expect(await outcome(401)).toBe("not_connected")
+    expect(await outcome(429)).toBe("rate_limited")
+    expect(await outcome(403)).toBe("unknown_outcome")
+    expect(await outcome(503)).toBe("unknown_outcome")
+    expect(await outcome(200)).toBe("unknown_outcome")
   })
 
   it("turns validation errors into a list", async () => {

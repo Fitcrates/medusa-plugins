@@ -20,7 +20,13 @@ export const NewsletterSubscriber = model
     confirm_hash: model.text().index().nullable(),
     confirm_expires_at: model.dateTime().nullable(),
     confirm_sent_at: model.dateTime().nullable(),
+    /** Set while the e-mail waits to be sent. */
+    confirm_requested_at: model.dateTime().nullable(),
     /** Stays the same, so the link in an old campaign works for ever. */
     unsubscribe_token: model.text().unique(),
   })
-  .indexes([{ on: ["status", "locale"] }])
+  .indexes([
+    { on: ["status", "locale"] },
+    { on: ["confirm_requested_at"], where: "confirm_requested_at is not null and deleted_at is null" },
+    { on: ["confirm_sent_at"] },
+  ])

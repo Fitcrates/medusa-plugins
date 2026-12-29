@@ -7,6 +7,8 @@ export type FurgonetkaErrorCode =
   | "not_connected"
   | "unauthorized"
   | "rejected"
+  /** The carrier doesn't take such a parcel, so there is no sense in asking again. */
+  | "unavailable"
   | "terms_required"
   | "not_found"
   | "rate_limited"
@@ -29,6 +31,7 @@ const TYPES: Record<FurgonetkaErrorCode, string> = {
   not_connected: MedusaError.Types.NOT_ALLOWED,
   unauthorized: MedusaError.Types.NOT_ALLOWED,
   rejected: MedusaError.Types.INVALID_DATA,
+  unavailable: MedusaError.Types.INVALID_DATA,
   terms_required: MedusaError.Types.NOT_ALLOWED,
   not_found: MedusaError.Types.NOT_FOUND,
   rate_limited: MedusaError.Types.UNEXPECTED_STATE,

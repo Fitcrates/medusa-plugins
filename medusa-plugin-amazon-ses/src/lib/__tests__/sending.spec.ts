@@ -37,7 +37,7 @@ function campaignTo(count: number, answer: (email: Email, index: number) => stri
         }),
     settle: async (id, values) => void Object.assign(rows.find((row) => row.id === id)!, values),
     finishIfDone: async () => !total("queued", "sending") && Boolean((campaign = { ...campaign, status: "sent" })),
-    stats: async () => ({ nlcmp_1: { sent: total("sent", "bounced"), bounced: total("bounced") } }) as never,
+    bounces: async () => ({ sent: total("sent", "bounced"), bounced: total("bounced") }),
   }
   Object.assign(newsletter.campaigns, store)
   const emails: Email[] = []
@@ -117,6 +117,52 @@ describe("sending a campaign", () => {
     expect(test.current().status).toBe("paused")
     expect(test.current().note).toMatch(/bounced/)
     expect(test.emails.length).toBeLessThan(100)
+  })
+
+  it("never repeats an e-mail that the database failed to record", async () => {
+    const test = campaignTo(3, () => "m")
+    const { settle } = test.newsletter.campaigns
+    test.newsletter.campaigns.settle = async (id, values) => {
+      if (id === "nldel_1" && test.emails.length <= 3) {
+        // As Postgres answers when it is restarted; the same code from SES would mean "not sent".
+        throw Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" })
+      }
+      return settle(id, values)
+    }
+    await expect(test.run()).rejects.toThrow("ECONNREFUSED")
+    expect(test.rows.map((row) => row.status)).toEqual(["sent", "sending", "sent"])
+    await test.run()
+    expect(test.emails).toHaveLength(3)
+  })
+
+  it("leaves a part of the daily limit for other e-mails", async () => {
+    const test = campaignTo(30, () => "m")
+    const account = { production: true, sending: true, daily: 200, sentToday: 165, perSecond: 14 }
+    jest.spyOn(Mailer.prototype, "account").mockImplementation(async () => account)
+    await test.run()
+    expect(test.emails).toHaveLength(15)
+    expect(test.current()).toMatchObject({ status: "sending", note: expect.stringMatching(/daily limit/) })
+    account.sentToday = 0
+    await test.run()
+    expect(test.current()).toMatchObject({ status: "sent" })
+  })
+
+  it("stops when it loses the lock", async () => {
+    const test = campaignTo(30, () => "m")
+    const lock = new AbortController()
+    const { settle } = test.newsletter.campaigns
+    test.newsletter.campaigns.settle = async (id, values) => (lock.abort(), settle(id, values))
+    await test.newsletter.run(Date.now() + 5000, lock.signal)
+    expect(test.emails).toHaveLength(10)
+  })
+
+  it("sends no campaign whose unsubscribe link can't work", async () => {
+    const live = { demo: false, region: "eu-central-1", accessKeyId: "a", secretAccessKey: "b" }
+    const test = campaignTo(3, () => "m", live)
+    await test.run()
+    expect(test.emails).toHaveLength(0)
+    expect(test.current()).toMatchObject({ status: "paused", note: expect.stringMatching(/backendUrl/) })
+    expect(campaignTo(0, () => "m", { ...live, backendUrl: "https://api.shop.pl" }).newsletter.campaignProblem).toBeNull()
   })
 
   it("leads to the pages of the storefront when it has them", () => {

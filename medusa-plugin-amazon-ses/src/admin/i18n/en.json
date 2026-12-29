@@ -10,6 +10,7 @@
     "sandbox": "Your Amazon account is in the sandbox, so it can only write to verified addresses. Ask Amazon for production access.",
     "sending": "Amazon has stopped sending from this account. Look into the SES console.",
     "unverified": "{{from}} is not verified in Amazon SES, so e-mails can't be sent.",
+    "backendUrl": "Campaigns can't go out: set backendUrl to the public https address of Medusa, or people could not unsubscribe.",
     "address": "Add your company's name and address in brand.address. Many countries require it in every newsletter.",
     "webhook": "Bounces and complaints are not reported yet, so bad addresses stay on the list. Set topicArn."
   },
@@ -99,6 +100,10 @@
     "emptyText": "People appear here when they sign up in your shop.",
     "unsubscribe": "Unsubscribe",
     "unsubscribed": "{{email}} is unsubscribed",
+    "unblock": "Allow again",
+    "unblockTitle": "Allow {{email}} again?",
+    "unblockText": "Do it only when the person asks for it. They can then sign up again, and until they do, you don't write to them.",
+    "unblocked": "{{email}} may sign up again",
     "erase": "Delete",
     "eraseTitle": "Delete {{email}}?",
     "eraseText": "Every trace of this person in the newsletter is removed. To only stop writing to them, unsubscribe them.",

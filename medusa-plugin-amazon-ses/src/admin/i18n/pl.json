@@ -10,6 +10,7 @@
     "sandbox": "Twoje konto Amazon działa w trybie sandbox, więc może pisać tylko na zweryfikowane adresy. Poproś Amazon o dostęp produkcyjny.",
     "sending": "Amazon wstrzymał wysyłkę z tego konta. Zajrzyj do konsoli SES.",
     "unverified": "Adres {{from}} nie jest zweryfikowany w Amazon SES, więc wiadomości nie wyjdą.",
+    "backendUrl": "Kampanie nie mogą wyjść: ustaw w backendUrl publiczny adres https Medusy, inaczej nikt nie mógłby się wypisać.",
     "address": "Podaj nazwę i adres firmy w brand.address. W wielu krajach musi być w każdym newsletterze.",
     "webhook": "Zwroty i skargi nie są jeszcze zgłaszane, więc złe adresy zostają na liście. Ustaw topicArn."
   },
@@ -103,6 +104,10 @@
     "emptyText": "Osoby pojawią się tutaj, gdy zapiszą się w sklepie.",
     "unsubscribe": "Wypisz",
     "unsubscribed": "Wypisano {{email}}",
+    "unblock": "Dopuść ponownie",
+    "unblockTitle": "Dopuścić ponownie {{email}}?",
+    "unblockText": "Zrób to tylko na prośbę tej osoby. Będzie mogła zapisać się od nowa, a do tego czasu nic do niej nie wysyłasz.",
+    "unblocked": "{{email}} może się zapisać ponownie",
     "erase": "Usuń",
     "eraseTitle": "Usunąć {{email}}?",
     "eraseText": "Zniknie każdy ślad tej osoby w newsletterze. Jeśli chcesz tylko przestać do niej pisać, wypisz ją.",

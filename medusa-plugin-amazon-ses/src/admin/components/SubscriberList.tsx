@@ -218,6 +218,18 @@ export function SubscriberList() {
     onSettled: () => client.invalidateQueries({ queryKey: ["ses-newsletter"] }),
   })
 
+  const unblock = async ({ id, email }: Subscriber) => {
+    const agreed = await prompt({
+      variant: "confirmation",
+      title: t("subscribers.unblockTitle", { email }),
+      description: t("subscribers.unblockText"),
+      confirmText: t("subscribers.unblock"),
+      cancelText: t("back"),
+    })
+    if (agreed) {
+      act.mutate({ path: `/subscribers/${id}/unblock`, method: "POST", done: t("subscribers.unblocked", { email }) })
+    }
+  }
   const erase = async ({ id, email }: Subscriber) => {
     const agreed = await prompt({
       title: t("subscribers.eraseTitle", { email }),
@@ -330,6 +342,9 @@ export function SubscriberList() {
                           >
                             {t("subscribers.unsubscribe")}
                           </DropdownMenu.Item>
+                        )}
+                        {["bounced", "complained"].includes(subscriber.status) && (
+                          <DropdownMenu.Item onClick={() => unblock(subscriber)}>{t("subscribers.unblock")}</DropdownMenu.Item>
                         )}
                         <DropdownMenu.Item onClick={() => erase(subscriber)}>{t("subscribers.erase")}</DropdownMenu.Item>
                       </DropdownMenu.Content>

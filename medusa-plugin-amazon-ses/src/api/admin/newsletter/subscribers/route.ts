@@ -1,4 +1,5 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
+import { MedusaError } from "@medusajs/framework/utils"
 import { subscribeToNewsletterWorkflow } from "../../../../workflows/subscription"
 import { moduleOf, newsletterOf } from "../../../utils"
 import type { AddSubscriber, ListSubscribers } from "../../../validators"
@@ -26,5 +27,13 @@ export async function POST(req: MedusaRequest<AddSubscriber>, res: MedusaRespons
     await subscribeToNewsletterWorkflow(req.scope).run({ input: { email, locale, source: "admin" } })
   }
   const subscriber = await newsletterOf(req).subscribers.byEmail(email)
+  if (subscriber && ["bounced", "complained"].includes(subscriber.status)) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_ALLOWED,
+      subscriber.status === "bounced"
+        ? "E-mails to this address came back. Allow the address on the list of subscribers first"
+        : "This person reported your e-mail as spam. Allow the address on the list of subscribers first"
+    )
+  }
   res.json({ subscriber: { id: subscriber!.id, email: subscriber!.email, status: subscriber!.status } })
 }

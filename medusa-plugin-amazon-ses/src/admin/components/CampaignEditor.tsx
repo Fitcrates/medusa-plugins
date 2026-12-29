@@ -1,6 +1,6 @@
 import { Button, Container, DatePicker, FocusModal, Heading, Input, Label, RadioGroup, Select, Text, Textarea, toast } from "@medusajs/ui"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useNavigate } from "react-router-dom"
 import { api, languageName, type Campaign, type Draft, type Status } from "../lib/api"
@@ -120,12 +120,15 @@ export function CampaignEditor({ campaign, status }: { campaign: Campaign | null
     ? (locales.find((entry) => entry.locale === draft.locale)?.count ?? 0)
     : status.subscribers.subscribed
 
+  // Kept at once, so another try after an error changes this campaign instead of making a second one.
+  const known = useRef(campaign?.id)
   const store = async () => {
     const { campaign: next } = await api<{ campaign: Campaign }>(
-      campaign ? `/campaigns/${campaign.id}` : "/campaigns",
+      known.current ? `/campaigns/${known.current}` : "/campaigns",
       "POST",
       draft
     )
+    known.current = next.id
     setSaved(JSON.stringify(draft))
     return next
   }
@@ -145,7 +148,7 @@ export function CampaignEditor({ campaign, status }: { campaign: Campaign | null
   })
   const send = useMutation({
     mutationFn: async (at: Date | null) => {
-      const { id } = changed || !campaign ? await store() : campaign
+      const id = changed || !known.current ? (await store()).id : known.current
       await api(`/campaigns/${id}/schedule`, "POST", at ? { scheduled_at: at.toISOString() } : {})
       return { id, at }
     },
@@ -154,7 +157,11 @@ export function CampaignEditor({ campaign, status }: { campaign: Campaign | null
       setModal(null)
       return finish(id)
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => {
+      toast.error(error.message)
+      // The answer may have been lost after the campaign was taken, so show how it really is.
+      return known.current && finish(known.current)
+    },
   })
 
   const ready = Boolean(draft.subject.trim() && draft.content.trim())

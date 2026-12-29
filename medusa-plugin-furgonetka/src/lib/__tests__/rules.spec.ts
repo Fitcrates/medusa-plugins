@@ -163,6 +163,10 @@ describe("price", () => {
     expect(customerPrice(price, "pln", options({ pricing: { basis: "net" } }).pricing)).toBe(20)
   })
 
+  it("doesn't sell for nothing when the net price is missing", () => {
+    expect(() => customerPrice({ ...price, net: null }, "pln", options({ pricing: { basis: "net" } }).pricing)).toThrow(/no net price/)
+  })
+
   it("refuses a currency without a rate rather than charging PLN amounts in it", () => {
     expect(() => fromPln(20, "nok", options().pricing)).toThrow(/exchange rate for NOK/)
   })

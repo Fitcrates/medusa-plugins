@@ -10,7 +10,7 @@ Wysyłka zamówień z Medusy przez [Furgonetka.pl](https://furgonetka.pl): InPos
 - **Ostrożnie z pieniędzmi.** Nic nie jest kupowane bez potwierdzenia ceny, a zgubiona odpowiedź Furgonetki nie kończy się drugą etykietą.
 - **Tryb demo.** Wszystko wypróbujesz bez konta.
 
-Wymaga Medusy 2.25 lub nowszej.
+Wymaga Medusy 2.25 i Node 22.22 lub nowszych.
 
 ## Instalacja
 
@@ -112,6 +112,8 @@ const [point, setPoint] = useState<PickupPoint | null>(null)
 />
 ```
 
+Wyczyść punkt (`setPoint(null)`), gdy klient zmienia przewoźnika albo sposób płatności: paczkomat InPostu nic nie znaczy dla DPD.
+
 Potem wyślij kod punktu razem z metodą wysyłki:
 
 ```ts
@@ -153,7 +155,7 @@ Utwórz realizację jak zwykle. Panel Furgonetki pokaże szkic przesyłki z cen�
 
 Szkic zamówiony w panelu Furgonetki też zostanie rozpoznany. Statusy są sprawdzane co 10 minut, każda przesyłka mniej więcej dwa razy na godzinę.
 
-Zamówienie wysyłane innym dostawcą też możesz nadać Furgonetką: kliknij **Przygotuj przesyłkę** i wybierz przewoźnika.
+Zamówienie wysyłane innym dostawcą też możesz nadać Furgonetką: kliknij **Przygotuj przesyłkę** i wybierz przewoźnika. Gdy anulujesz taką realizację, jej etykieta też zostanie anulowana. Jeśli to się nie uda, wtyczka próbuje dalej przez 3 dni, a etykieta zostaje widoczna na stronie zamówienia.
 
 ## Opcje
 
@@ -177,7 +179,7 @@ Zamówienie wysyłane innym dostawcą też możesz nadać Furgonetką: kliknij *
 | `labelFormat` | `a6` | Albo `a4` |
 | `pricing.basis` | `gross` | Albo `net`: od której ceny Furgonetki liczyć |
 | `pricing.markupPercent`, `pricing.markupAmount` | `0` | Twoja marża lub rabat; kwota w PLN |
-| `pricing.fallbackAmount` | | Cena, gdy Furgonetka nie odpowiada, PLN. Bez niej wyliczanej opcji nie da się wtedy wybrać |
+| `pricing.fallbackAmount` | | Cena, gdy Furgonetka nie odpowie w 8 sekund, PLN. Bez niej wyliczanej opcji nie da się wtedy wybrać. Nie dotyczy paczki, której przewoźnik nie przyjmie |
 | `pricing.exchangeRates` | | Ile PLN za jednostkę, na przykład `{ eur: 4.3 }`. Potrzebne do cen wyliczanych w innych walutach |
 | `mapApiKey` | | Klucz mapy punktów. Trafia do sklepu, więc ogranicz go do swoich domen |
 | `demo` | `false` | Zmyślone przesyłki i etykiety, prawdziwe punkty |
@@ -197,6 +199,8 @@ Workflow do użycia we własnym kodzie są w [wersji angielskiej](./README.md#wo
 | Wyliczanej opcji nie da się wybrać | Furgonetka nie ma ceny dla tego adresu lub paczki albo waluta nie ma kursu w `pricing.exchangeRates` |
 | Lista punktów się nie wczytuje | Dodaj adres sklepu do `STORE_CORS` i sprawdź klucz publiczny |
 | Mapa otwiera się bez punktów | Domeny nie ma na liście klienta mapy |
+| „This shipment was made in another environment” | Przesyłka powstała w trybie demo, w sandboxie albo dla innej firmy. Kliknij **Zmień** i zapisz: powstanie nowa na podłączonym koncie |
+| „Another action on this shipment is not finished yet” | Pracuje nad nią ktoś inny albo zadanie w tle. Spróbuj za minutę |
 | Strona zamówienia prosi o e-mail lub telefon | Uzupełnij `sender` i adres lokalizacji |
 
 ## Warto wiedzieć
@@ -204,6 +208,8 @@ Workflow do użycia we własnym kodzie są w [wersji angielskiej](./README.md#wo
 - Przewoźnicy pobierają gotówkę tylko za ubezpieczone paczki, więc przy pobraniu ubezpieczenie rośnie co najmniej do tej kwoty. Jest w cenie, którą potwierdzasz.
 - Furgonetka pobiera pieniądze z salda konta albo tak, jak mówi Twoja umowa. Wtyczka nie widzi danych płatniczych.
 - Zanim połączysz konto, ceny wyliczane pochodzą z publicznego cennika Furgonetki.
+- Cena jest odczytywana jeszcze raz tuż przed zakupem i musi być taka, jaką potwierdziłeś. Samo polecenie zakupu w Furgonetce nie ma limitu ceny, więc nie da się wychwycić szkicu zmienionego w jej panelu dokładnie w tej sekundzie.
+- Po zgubionej odpowiedzi przesyłka zostaje w stanie „Zamawianie”, aż Furgonetka powie, co się stało, a gdy nic o niej nie wie, do 5 minut. W tym czasie nikt jej nie zmieni ani nie anuluje.
 - Etykiety zwrotne nie są tworzone.
 - Przy kilku instancjach Medusy użyj wspólnego modułu blokad (Redis albo Postgres).
 

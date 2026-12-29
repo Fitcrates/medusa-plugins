@@ -20,6 +20,13 @@ describe("options", () => {
     expect(parseOptions({ demo: true, topicArn: "nonsense" }).problem).toMatch(/topicArn/)
   })
 
+  it("refuses links that would not work", () => {
+    const page = (unsubscribeUrl: string) => parseOptions({ demo: true, newsletter: { unsubscribeUrl } }).problem
+    expect(page("/newsletter/out")).toMatch(/unsubscribeUrl/)
+    expect(page("https://{locale}.shop.pl/out")).toBeUndefined()
+    expect(parseOptions({ demo: true, backendUrl: "api.shop.pl" }).problem).toMatch(/backendUrl/)
+  })
+
   it("refuses an address that could smuggle a header", () => {
     expect(parseOptions({ demo: true, from: "Shop\r\nBcc: x@y.z <a@b.pl>" }).problem).toMatch(/"from"/)
   })
@@ -72,6 +79,12 @@ describe("campaign", () => {
     expect(email.html).toContain("Wypisz się")
     expect(email.text).toContain("https://shop.pl/u?token=1&x=2")
     expect(email.html + email.text).not.toContain(UNSUBSCRIBE)
+  })
+
+  it("keeps the link in the plain version of your own HTML", () => {
+    const text = (content: string) => renderCampaign({ ...campaign, format: "html", content }, options()).text
+    expect(text("<a href='{{unsubscribe_url}}'>bye</a>")).toBe(`bye (${UNSUBSCRIBE})`)
+    expect(text("<a href={{unsubscribe_url}}>bye</a>").split(UNSUBSCRIBE)).toHaveLength(2)
   })
 
   it("adds the link to your own HTML only when it is missing", () => {

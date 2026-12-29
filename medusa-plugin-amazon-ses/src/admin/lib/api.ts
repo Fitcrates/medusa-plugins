@@ -60,6 +60,7 @@ export type Status = {
   double_opt_in: boolean
   default_locale: string
   configuration_set: string | null
+  campaign_problem: string | null
   webhook: { enabled: boolean; url: string }
   subscribers: Record<SubscriberStatus, number> & { locales: { locale: string | null; count: number }[] }
 }

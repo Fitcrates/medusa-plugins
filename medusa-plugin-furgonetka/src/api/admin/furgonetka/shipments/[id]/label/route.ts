@@ -12,6 +12,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   }
   let label: Buffer | null
   try {
+    await service.core.assertOwn(shipment as never)
     label = await service.core.client.label(shipment.package_id, service.core.options.labelFormat)
   } catch (error) {
     throw toMedusaError(error)

@@ -81,9 +81,9 @@ export async function verifySns(message: SnsMessage, topicArn: string): Promise<
 type SesEvent = {
   eventType?: string
   notificationType?: string
-  mail?: { messageId?: string; tags?: Record<string, string[]> }
-  bounce?: { bounceType?: string; bouncedRecipients?: { emailAddress?: string; diagnosticCode?: string }[] }
-  complaint?: { complainedRecipients?: { emailAddress?: string }[] }
+  mail?: { messageId?: string; timestamp?: string; tags?: Record<string, string[]> }
+  bounce?: { bounceType?: string; bounceSubType?: string; timestamp?: string; bouncedRecipients?: { emailAddress?: string; status?: string }[] }
+  complaint?: { timestamp?: string; complainedRecipients?: { emailAddress?: string }[] }
   reject?: { reason?: string }
 }
 
@@ -93,6 +93,8 @@ const addresses = (list: { emailAddress?: string }[] | undefined) =>
     const value = entry.emailAddress?.match(/<([^>]+)>/)?.[1] ?? entry.emailAddress
     return value ? [value] : []
   })
+
+const time = (value: string | undefined) => (value && !Number.isNaN(Date.parse(value)) ? new Date(value) : undefined)
 
 /** Takes both forms: event publishing of a configuration set and the older identity notifications. */
 export async function recordSesEvent(newsletter: Newsletter, text: string): Promise<void> {
@@ -119,12 +121,14 @@ export async function recordSesEvent(newsletter: Newsletter, text: string): Prom
       if (event.bounce?.bounceType !== "Permanent") {
         return
       }
-      const [first] = event.bounce.bouncedRecipients ?? []
-      await campaigns.record({ type: "bounced", error: first?.diagnosticCode?.slice(0, 500) }, where)
-      return subscribers.block(addresses(event.bounce.bouncedRecipients), "bounced")
+      const { bounceSubType, bouncedRecipients, timestamp } = event.bounce
+      // Only the codes: the full answer of the other server often repeats the address.
+      const error = [bounceSubType, bouncedRecipients?.[0]?.status].filter(Boolean).join(" ")
+      await campaigns.record({ type: "bounced", error }, where)
+      return subscribers.block(addresses(bouncedRecipients), "bounced", time(timestamp))
     }
     case "Complaint":
       await campaigns.record({ type: "complained" }, where)
-      return subscribers.block(addresses(event.complaint?.complainedRecipients), "complained")
+      return subscribers.block(addresses(event.complaint?.complainedRecipients), "complained", time(event.complaint?.timestamp))
   }
 }

@@ -8,7 +8,7 @@ function cell(value: unknown): string {
   const text = value instanceof Date ? value.toISOString() : String(value ?? "")
   // A spreadsheet would run a cell that starts like a formula.
   const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text
-  return /[",\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe
+  return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe
 }
 
 export async function GET(req: MedusaRequest, res: MedusaResponse) {

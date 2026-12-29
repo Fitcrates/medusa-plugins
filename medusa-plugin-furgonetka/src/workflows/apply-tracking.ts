@@ -1,12 +1,29 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { createOrderShipmentWorkflow, markOrderFulfillmentAsDeliveredWorkflow } from "@medusajs/medusa/core-flows"
-import type { Shipment } from "../lib/shipments"
+import { shipments, type Shipment } from "../lib/shipments"
 import { FURGONETKA_MODULE } from "../modules/furgonetka"
 import type FurgonetkaModuleService from "../modules/furgonetka/service"
 
+export async function isFulfillmentCanceled(container: MedusaContainer, id: string): Promise<boolean> {
+  const { data } = await container
+    .resolve(ContainerRegistrationKeys.QUERY)
+    .graph({ entity: "fulfillment", filters: { id }, fields: ["id", "canceled_at"] })
+  return Boolean(data[0]?.canceled_at)
+}
+
 /** Brings what the carrier says into Medusa: marks the order as shipped, then as delivered. */
 export async function applyToOrder(container: MedusaContainer, shipment: Shipment): Promise<void> {
+  await markOrder(container, shipment)
+  if (shipment.status === "delivered") {
+    // The last step, so from now on the job leaves it alone. Written only after Medusa knows: a server
+    // stopped in between does it again, and a repeated step changes nothing.
+    const { core } = container.resolve<FurgonetkaModuleService>(FURGONETKA_MODULE)
+    await shipments(core).move(shipment.id, ["delivered"], { applied_status: "delivered" })
+  }
+}
+
+async function markOrder(container: MedusaContainer, shipment: Shipment): Promise<void> {
   const { core } = container.resolve<FurgonetkaModuleService>(FURGONETKA_MODULE)
   const { options } = core
   const moving = shipment.status === "in_transit" || shipment.status === "delivered"

@@ -1,6 +1,7 @@
 {
   "title": "Furgonetka",
   "status": {
+    "busy": "In progress",
     "problem": "Needs a correction",
     "draft": "Ready to order",
     "ordering": "Being ordered",
@@ -31,6 +32,7 @@
     "ordering": "Furgonetka is still working on it. The status will change by itself.",
     "canceled": "The label is canceled",
     "estimated": "A product has no weight or size, so the default parcel is used. Check it: carriers charge extra for wrong data.",
+    "leftover": "This fulfillment is canceled, but its label is still valid. The plugin tries to cancel it. If the carrier has the parcel already, it can't be done.",
     "terms": "First accept this carrier's terms in your Furgonetka account, then order again.",
     "openTerms": "Open the terms",
     "net": "{{price}} net",

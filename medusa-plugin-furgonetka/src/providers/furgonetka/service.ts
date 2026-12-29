@@ -9,8 +9,8 @@ import type {
 } from "@medusajs/framework/types"
 import { AbstractFulfillmentProviderService, MedusaError } from "@medusajs/framework/utils"
 import { cancelByFulfillment } from "../../lib/shipments"
-import { FurgonetkaCore } from "../../lib/core"
-import { describe, toMedusaError } from "../../lib/errors"
+import { FurgonetkaCore, inCheckout } from "../../lib/core"
+import { describe, FurgonetkaError, toMedusaError } from "../../lib/errors"
 import { packItems } from "../../lib/parcels"
 import { buildPayload, type Address } from "../../lib/payload"
 import { customerPrice, fromPln } from "../../lib/pricing"
@@ -61,7 +61,7 @@ export class FurgonetkaFulfillmentService extends AbstractFulfillmentProviderSer
     }
     let point
     try {
-      point = await this.core.point(choice.service, code)
+      point = await inCheckout(this.core.point(choice.service, code))
     } catch (error) {
       // A shop must be able to sell while Furgonetka is down; the point is checked again before ordering.
       this.logger.warn(`Furgonetka: pickup point ${code} was not checked: ${describe(error)}`)
@@ -108,9 +108,11 @@ export class FurgonetkaFulfillmentService extends AbstractFulfillmentProviderSer
         parcels: [parcel],
       })
       try {
-        return result(customerPrice(await this.core.price(payload, choice), currency, pricing))
+        return result(customerPrice(await inCheckout(this.core.price(payload, choice)), currency, pricing))
       } catch (error) {
-        if (pricing.fallbackAmount === undefined) {
+        // The fallback is for a break at Furgonetka, not for a parcel that no carrier will take.
+        const refused = error instanceof FurgonetkaError && error.code === "unavailable"
+        if (refused || pricing.fallbackAmount === undefined) {
           throw error
         }
         this.logger.warn(`Furgonetka: charging the fallback price for ${choice.service}: ${describe(error)}`)

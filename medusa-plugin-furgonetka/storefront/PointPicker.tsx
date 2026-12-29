@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useId, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 
 /** Copy this file and point-picker.css into your storefront. It needs only React. */
 
@@ -113,10 +113,24 @@ export function PointPicker({
   const t = { ...TEXTS[locale.startsWith("pl") ? "pl" : "en"], ...texts }
   const id = useId()
   const [text, setText] = useState(near)
-  const [points, setPoints] = useState<PickupPoint[] | null>(null)
+  const [found, setFound] = useState<{ filter: string; points: PickupPoint[] } | null>(null)
   const [problem, setProblem] = useState<"failed" | "mapFailed" | null>(null)
   const [map, setMap] = useState<MapConfig | null>(null)
   const search = text.trim()
+  // Points of the carrier chosen before must not be offered while the new ones load.
+  const filter = `${service} ${cod}`
+  const points = found?.filter === filter ? found.points : null
+  // The map answers late, so its answer counts only while the carrier is the same and nothing newer was chosen.
+  const shown = useRef("")
+  const choice = useRef(0)
+  useEffect(() => {
+    shown.current = filter
+    return () => void (shown.current = "")
+  }, [filter])
+  const choose = (point: PickupPoint) => {
+    choice.current++
+    onSelect(point)
+  }
 
   useEffect(() => {
     const request = new AbortController()
@@ -130,20 +144,20 @@ export function PointPicker({
 
   useEffect(() => {
     if (search.length < 2) {
-      setPoints(null)
+      setFound(null)
       return
     }
     const request = new AbortController()
     const timer = setTimeout(() => {
       const path = query(service, cod, search, 10)
       get<{ points: PickupPoint[] }>(backendUrl, publishableKey, path, request.signal).then(
-        (found) => {
-          setPoints(found.points)
+        ({ points }) => {
+          setFound({ filter: `${service} ${cod}`, points })
           setProblem(null)
         },
         () => {
           if (!request.signal.aborted) {
-            setPoints(null)
+            setFound(null)
             setProblem("failed")
           }
         }
@@ -170,9 +184,12 @@ export function PointPicker({
         ...(search ? { city: search } : {}),
         callback: async ({ point }: { point: { code: string; name: string } }) => {
           // The map gives only a code and a name; the address comes from the list.
+          const asked = ++choice.current
           const path = query(service, cod, point.code, 5)
-          const found = await get<{ points: PickupPoint[] }>(backendUrl, publishableKey, path).catch(() => null)
-          onSelect(found?.points.find((entry) => entry.code === point.code) ?? { code: point.code, name: point.name })
+          const list = await get<{ points: PickupPoint[] }>(backendUrl, publishableKey, path).catch(() => null)
+          if (asked === choice.current && shown.current === filter) {
+            choose(list?.points.find((entry) => entry.code === point.code) ?? { code: point.code, name: point.name })
+          }
         },
       }).show()
     } catch {
@@ -191,7 +208,7 @@ export function PointPicker({
           name={`${id}-point`}
           value={point.code}
           checked={value?.code === point.code}
-          onChange={() => onSelect(point)}
+          onChange={() => choose(point)}
         />
         <span className="fg-points__details">
           <strong>{point.name.includes(point.code) ? point.name : `${point.name} (${point.code})`}</strong>

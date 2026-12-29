@@ -175,6 +175,22 @@
           "enumItems": [],
           "mappedType": "datetime"
         },
+        "resumed_at": {
+          "name": "resumed_at",
+          "type": "timestamptz",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
         "note": {
           "name": "note",
           "type": "text",
@@ -751,6 +767,22 @@
           "enumItems": [],
           "mappedType": "datetime"
         },
+        "confirm_requested_at": {
+          "name": "confirm_requested_at",
+          "type": "timestamptz",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
         "unsubscribe_token": {
           "name": "unsubscribe_token",
           "type": "text",
@@ -872,6 +904,24 @@
           "primary": false,
           "unique": false,
           "expression": "CREATE INDEX IF NOT EXISTS \"IDX_ses_newsletter_subscriber_status_locale\" ON \"ses_newsletter_subscriber\" (\"status\", \"locale\") WHERE deleted_at IS NULL"
+        },
+        {
+          "keyName": "IDX_ses_newsletter_subscriber_confirm_requested_at",
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false,
+          "expression": "CREATE INDEX IF NOT EXISTS \"IDX_ses_newsletter_subscriber_confirm_requested_at\" ON \"ses_newsletter_subscriber\" (\"confirm_requested_at\") WHERE confirm_requested_at is not null and deleted_at is null"
+        },
+        {
+          "keyName": "IDX_ses_newsletter_subscriber_confirm_sent_at",
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false,
+          "expression": "CREATE INDEX IF NOT EXISTS \"IDX_ses_newsletter_subscriber_confirm_sent_at\" ON \"ses_newsletter_subscriber\" (\"confirm_sent_at\") WHERE deleted_at IS NULL"
         },
         {
           "keyName": "ses_newsletter_subscriber_pkey",

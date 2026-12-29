@@ -30,6 +30,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     double_opt_in: options.newsletter.doubleOptIn,
     default_locale: options.newsletter.defaultLocale,
     configuration_set: options.newsletter.configurationSet ?? options.configurationSet ?? null,
+    campaign_problem: newsletter.campaignProblem,
     webhook: {
       enabled: Boolean(options.topicArn),
       url: new URL("/hooks/amazon-ses/sns", options.backendUrl).toString(),

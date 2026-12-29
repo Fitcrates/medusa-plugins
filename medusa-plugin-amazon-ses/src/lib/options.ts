@@ -6,6 +6,10 @@ const address = z
   .string()
   .regex(/^(?:[^<>\r\n]+<[^\s<>@]+@[^\s<>@]+>|[^\s<>@]+@[^\s<>@]+)$/, "is not an e-mail address")
 
+const web = (value: string) => /^https?:\/\//i.test(value) && URL.canParse(value)
+/** A page of the storefront, with room for the language. */
+const page = z.string().refine((value) => web(value.replaceAll("{locale}", "en")), "has to be a whole address, like https://example.com/{locale}/newsletter")
+
 const messages = z.record(z.string(), z.custom<Partial<Messages>>((value) => Boolean(value) && typeof value === "object"))
 
 export type EmailContent = { subject: string; html?: string; text?: string }
@@ -31,7 +35,7 @@ const schema = z.object({
     .regex(/^arn:aws[\w-]*:sns:[\w-]+:\d{12}:[\w.-]+$/, "is not the ARN of an SNS topic")
     .optional(),
   /** Public address of the Medusa server, used in links. */
-  backendUrl: z.url().default("http://localhost:9000"),
+  backendUrl: z.string().refine(web, "has to be a whole address, like https://api.example.com").default("http://localhost:9000"),
 
   /** Contents of e-mails sent through Medusa's notifications, by the name of the template. */
   templates: z.record(z.string(), fn<EmailTemplate>()).default({}),
@@ -64,8 +68,8 @@ const schema = z.object({
       /** Stops a robot from using your form to flood people with confirmations. */
       maxConfirmationsPerHour: z.number().int().positive().default(300),
       /** Pages of your storefront instead of the built-in ones. `{locale}` is replaced, the token is added. */
-      confirmUrl: z.string().optional(),
-      unsubscribeUrl: z.string().optional(),
+      confirmUrl: page.optional(),
+      unsubscribeUrl: page.optional(),
       /** E-mails per second. By default 80% of what your SES account allows. */
       ratePerSecond: z.number().positive().optional(),
       /** A campaign is paused above this share of bounces. SES blocks accounts at 0.1. */

@@ -10,7 +10,7 @@ Ship Medusa orders with [Furgonetka.pl](https://furgonetka.pl), the Polish shipp
 - **Careful with money.** Nobody is charged without confirming the price, and a lost answer from Furgonetka never leads to a second label.
 - **Demo mode.** Try all of it without an account.
 
-Requires Medusa 2.25 or newer.
+Requires Medusa 2.25 and Node 22.22, or newer.
 
 ## Install
 
@@ -112,6 +112,8 @@ const [point, setPoint] = useState<PickupPoint | null>(null)
 />
 ```
 
+Clear the point (`setPoint(null)`) when the customer changes the carrier or the way of paying: a locker of InPost means nothing to DPD.
+
 Then send the code of the point with the shipping method:
 
 ```ts
@@ -153,7 +155,7 @@ Create a fulfillment as usual. The Furgonetka panel then shows a draft with its 
 
 A draft ordered in the Furgonetka panel is picked up too. Statuses are checked every 10 minutes, each shipment about twice an hour.
 
-An order sent with another provider can also go through Furgonetka: press **Prepare a shipment** and choose the carrier.
+An order sent with another provider can also go through Furgonetka: press **Prepare a shipment** and choose the carrier. When you cancel such a fulfillment, its label is canceled too. If that fails, the plugin keeps trying for 3 days and the label stays in sight on the order page.
 
 ## Options
 
@@ -177,7 +179,7 @@ An order sent with another provider can also go through Furgonetka: press **Prep
 | `labelFormat` | `a6` | Or `a4` |
 | `pricing.basis` | `gross` | Or `net`: which of Furgonetka's prices to start from |
 | `pricing.markupPercent`, `pricing.markupAmount` | `0` | Your margin or discount; the amount is in PLN |
-| `pricing.fallbackAmount` | | Charged when Furgonetka does not answer, PLN. Without it a calculated option can't be chosen then |
+| `pricing.fallbackAmount` | | Charged when Furgonetka does not answer within 8 seconds, PLN. Without it a calculated option can't be chosen then. Not used for a parcel that the carrier refuses |
 | `pricing.exchangeRates` | | PLN for one unit, for example `{ eur: 4.3 }`. Needed for calculated prices in other currencies |
 | `mapApiKey` | | Key of the points map. The storefront gets it, so limit it to your domains |
 | `demo` | `false` | Invented shipments and labels, real points |
@@ -213,11 +215,15 @@ await orderFurgonetkaShipmentWorkflow(container).run({
 | A calculated option can't be chosen | Furgonetka has no price for this address or parcel, or the currency has no rate in `pricing.exchangeRates` |
 | The picker doesn't load points | Add the storefront to `STORE_CORS` and check the publishable key |
 | The map opens without points | The domain is not on the list of the map client |
+| "This shipment was made in another environment" | It was prepared in demo mode, in the sandbox or for another company. Press **Change** and save it: a new one is made in the connected account |
+| "Another action on this shipment is not finished yet" | Somebody else, or the job, is working on it. Try again in a minute |
 | The order page asks for an e-mail or phone | Fill in `sender` and the address of the location |
 
 ## Good to know
 
 - Carriers collect cash only for insured parcels, so with cash on delivery the insurance is raised to at least that amount. It is in the price you confirm.
+- The price is read again right before the purchase and has to be the one you confirmed. Furgonetka's order command has no price limit of its own, so a draft changed in its panel in that very second can't be caught.
+- After a lost answer the shipment stays "Being ordered" until Furgonetka tells what happened, for up to 5 minutes when it knows nothing. Nobody can change or cancel it in the meantime.
 - Furgonetka charges your account balance, or as your agreement with it says. The plugin never sees payment data.
 - Before the account is connected, calculated prices come from Furgonetka's public price list.
 - Return labels are not created.

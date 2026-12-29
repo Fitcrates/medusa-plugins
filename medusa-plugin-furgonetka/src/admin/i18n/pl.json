@@ -1,6 +1,7 @@
 {
   "title": "Furgonetka",
   "status": {
+    "busy": "W toku",
     "problem": "Do poprawy",
     "draft": "Gotowa do zamówienia",
     "ordering": "Zamawianie",
@@ -31,6 +32,7 @@
     "ordering": "Furgonetka jeszcze nad tym pracuje. Status zmieni się sam.",
     "canceled": "Etykieta anulowana",
     "estimated": "Któryś produkt nie ma wagi lub wymiarów, więc użyto domyślnej paczki. Sprawdź ją: za błędne dane przewoźnicy doliczają opłaty.",
+    "leftover": "Ta realizacja jest anulowana, ale etykieta nadal jest ważna. Wtyczka próbuje ją anulować. Jeśli przewoźnik ma już paczkę, nie da się tego zrobić.",
     "terms": "Najpierw zaakceptuj regulamin tego przewoźnika na swoim koncie Furgonetki, a potem zamów ponownie.",
     "openTerms": "Otwórz regulaminy",
     "net": "{{price}} netto",

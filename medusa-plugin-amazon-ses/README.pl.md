@@ -10,7 +10,7 @@ Newsletter i e-maile dla Medusy v2 przez [Amazon SES](https://aws.amazon.com/ses
 - **Nigdy dwa razy.** Gdy odpowiedź Amazona się zgubi, wiadomość dostaje status „niepewne” zamiast ponownej wysyłki.
 - **Także inne e-maile.** Dostawca powiadomień do potwierdzeń zamówień i wszystkiego, co wysyłasz z kodu. Możesz go pominąć i zostawić do tego Resend albo innego dostawcę.
 
-Wymaga Medusy 2.25 lub nowszej.
+Wymaga Medusy 2.25 i Node 22.22 lub nowszych.
 
 ## Instalacja
 
@@ -124,7 +124,9 @@ await sdk.client.fetch("/store/newsletter", {
 
 Odpowiedź to zawsze `202 { "accepted": true }`, także dla adresu, który już jest na liście, więc nikt nie sprawdzi, kto jest Twoim subskrybentem. Osoba dostaje wiadomość z linkiem ważnym 3 dni. Niepotwierdzone adresy znikają po 30 dniach.
 
-Jeśli formularz znajdą roboty, dodaj limit zapytań albo captchę. W ostateczności wtyczka wysyła najwyżej `maxConfirmationsPerHour` potwierdzeń na godzinę i jedno na adres w ciągu 10 minut.
+Jeśli formularz znajdą roboty, dodaj limit zapytań albo captchę. W ostateczności wtyczka wysyła najwyżej `maxConfirmationsPerHour` potwierdzeń na godzinę i jedno na adres w ciągu 10 minut. Te ponad limit czekają do doby i wychodzą same, podobnie jak wtedy, gdy Amazon nie może ich przyjąć.
+
+Zgoda należy do linku, który ją potwierdza: dopóki jeden czeka w skrzynce, kolejny zapis z tym adresem niczego nie zmienia. Adresu, który nie działa albo zgłosił spam, nie da się zapisać ponownie, dopóki ktoś nie wybierze **Dopuść ponownie** na liście subskrybentów.
 
 ### Konto klienta
 
@@ -188,7 +190,9 @@ W sklepie są nowe **wełniane swetry**.
 
 Link sam w akapicie staje się przyciskiem. Do własnego projektu wybierz **Własny HTML** i wstaw `{{unsubscribe_url}}` tam, gdzie ma być link do wypisania.
 
-Wysyłka rusza w ciągu minuty i idzie w tle, z 80% szybkości, na jaką pozwala konto. Przy dziennym limicie czeka i rusza dalej sama.
+Wysyłka rusza w ciągu minuty i idzie w tle, z 80% szybkości, na jaką pozwala konto. Jedna dziesiąta dziennego limitu zostaje dla innych wiadomości sklepu. Przy limicie kampania czeka i rusza dalej sama.
+
+Kampanie potrzebują w `backendUrl` publicznego adresu `https` Medusy, bo programy pocztowe wywołują go, żeby kogoś wypisać. Z innym adresem wyślesz tylko wiadomość próbną.
 
 Import przyjmuje każdy plik CSV z adresami. Osoby, które już są na liście, zachowują swój status, więc stary plik nie przywróci nikogo, kto się wypisał.
 
@@ -244,7 +248,7 @@ Medusa pozwala na jednego dostawcę na kanał. Żeby zostawić innego do e-maili
 | `replyTo` | | |
 | `configurationSet` | | Potrzebny do zdarzeń |
 | `topicArn` | | Temat SNS ze zdarzeniami. Bez niego webhook jest zamknięty |
-| `backendUrl` | `http://localhost:9000` | Publiczny adres Medusy |
+| `backendUrl` | `http://localhost:9000` | Publiczny adres Medusy. Kampanie wymagają `https` |
 | `templates` | | Funkcje tworzące e-maile dostawcy |
 | `demo` | `false` | |
 | `timeoutMs` | `15000` | |
@@ -269,7 +273,8 @@ Zdarzenia i workflow do własnego kodu są w [wersji angielskiej](./README.md#ev
 | `Email address is not verified` | Zweryfikuj domenę w tym samym regionie co `region`. W trybie sandbox odbiorca też musi być zweryfikowany |
 | `not authorized to perform ses:SendEmail` | Uprawnienia IAM nie obejmują tego nadawcy albo configuration setu |
 | Nikt nie dostaje potwierdzenia | Zajrzyj do logu Medusy i do spamu. Jeden adres dostaje jedno potwierdzenie na 10 minut |
-| Kampania jest wstrzymana | Powód jest na jej stronie. Usuń go i kliknij wznowienie |
+| Kampania jest wstrzymana | Powód jest na jej stronie. Usuń go i kliknij wznowienie. Udział zwrotów liczy się wtedy od nowa |
+| Kampanii nie da się wysłać z powodu `backendUrl` | Ustaw publiczny adres `https` Medusy |
 | Wyniki stoją na zerze | Subskrypcja SNS nie jest potwierdzona albo `configurationSet` nie ma miejsca zdarzeń |
 | Formularz nie działa ze sklepu | Dodaj adres sklepu do `STORE_CORS` i sprawdź klucz publiczny |
 
@@ -278,7 +283,7 @@ Zwroty i skargi przetestujesz bez szkody, pisząc na `bounce@simulator.amazonses
 ## Dane osobowe
 
 - Przy każdym subskrybencie wtyczka trzyma adres, język, źródło, treść zgody i daty. Bez adresu IP.
-- Usunięcie subskrybenta jest trwałe. Wyniki kampanii nie zawierają adresów.
+- Usunięcie subskrybenta jest trwałe. Wyniki kampanii nie zawierają adresów, także w opisach błędów.
 - Gdy klient z kontem zostaje usunięty w Medusie, znika też jego zapis.
 
 Przy kilku instancjach Medusy użyj wspólnego modułu blokad (Redis albo Postgres).

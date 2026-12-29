@@ -15,6 +15,7 @@ export const NewsletterCampaign = model
     scheduled_at: model.dateTime().nullable(),
     started_at: model.dateTime().nullable(),
     finished_at: model.dateTime().nullable(),
+    resumed_at: model.dateTime().nullable(),
     /** Why it is paused or waiting. */
     note: model.text().nullable(),
   })

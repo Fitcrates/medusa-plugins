@@ -9,6 +9,11 @@ export default async function sesNewsletterSendJob(container: MedusaContainer) {
   if (!service.newsletter.enabled) {
     return
   }
+  const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
+  // First, because somebody waits for these at this moment.
+  await service.newsletter
+    .sendWaitingConfirmations(Date.now() + 20_000)
+    .catch((error) => logger.error(`Newsletter: confirmations were not sent: ${error.message}`))
   const [waiting] = await service.listNewsletterCampaigns({ status: ["scheduled", "sending"] }, { take: 1, select: ["id"] })
   if (!waiting) {
     return
@@ -19,7 +24,7 @@ export default async function sesNewsletterSendJob(container: MedusaContainer) {
     const { message } = error as Error
     // Another server is sending right now.
     if (!/lock/i.test(message)) {
-      container.resolve(ContainerRegistrationKeys.LOGGER).error(`Newsletter: sending stopped: ${message}`)
+      logger.error(`Newsletter: sending stopped: ${message}`)
     }
   }
 }

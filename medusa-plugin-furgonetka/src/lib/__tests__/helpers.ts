@@ -44,16 +44,20 @@ export function fakeShop(api: ReturnType<typeof fakeApi>, shipment: Partial<Ship
   const core = new FurgonetkaCore(OPTIONS, () => {
     throw new Error("No database in this test")
   })
-  Object.assign(core, { api: fakeClient(api) })
+  Object.assign(core, { api: fakeClient(api), store: { status: async () => ({ connected: true, company_id: "c1" }) } })
   let row = {
     id: "fgship_1",
     fulfillment_id: "ful_1",
     order_id: "order_1",
+    environment: "sandbox",
+    company_id: "c1",
     status: "draft",
     service: "inpost",
     package_id: "77",
     order_uuid: null,
+    order_sent_at: null,
     cancel_uuid: null,
+    cancel_requested_at: null,
     price_gross: 15,
     tracking: null,
     error: null,
@@ -67,6 +71,10 @@ export function fakeShop(api: ReturnType<typeof fakeApi>, shipment: Partial<Ship
     }
     row = { ...row, ...values }
     return { ...row }
+  })
+  jest.spyOn(ShipmentStore.prototype, "exclusive").mockImplementation(async (_, action) => action({ ...row }))
+  jest.spyOn(ShipmentStore.prototype, "requestCancel").mockImplementation(async () => {
+    row = { ...row, cancel_requested_at: row.cancel_requested_at ?? new Date() }
   })
   return { core, store: shipments(core), current: () => row }
 }
