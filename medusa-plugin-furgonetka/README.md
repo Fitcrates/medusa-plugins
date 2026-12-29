@@ -89,7 +89,10 @@ Fill in the weight and size of your products. When one has none, the default par
 A Medusa plugin runs on the server and in the admin, so the storefront needs a piece of its own. A ready one for React and Next.js is in the package: a search with a list of the nearest points, and Furgonetka's map when you have a key for it.
 
 ```bash
-# in the folder of your Medusa server; the target is your storefront
+# in a project from create-medusa-app, in its main folder
+cp node_modules/medusa-plugin-furgonetka/storefront/* apps/storefront/src/components/
+
+# with the server and the storefront apart, in the folder of the server
 cp node_modules/medusa-plugin-furgonetka/storefront/* ../storefront/src/components/
 ```
 

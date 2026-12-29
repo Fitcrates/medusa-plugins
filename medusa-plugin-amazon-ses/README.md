@@ -105,7 +105,10 @@ A key that may only send (`ses:SendEmail`) works too. The plugin can't read the 
 A Medusa plugin runs on the server and in the admin, so the storefront needs a piece of its own. A ready form for React and Next.js is in the package:
 
 ```bash
-# in the folder of your Medusa server; the target is your storefront
+# in a project from create-medusa-app, in its main folder
+cp node_modules/medusa-plugin-amazon-ses/storefront/* apps/storefront/src/components/
+
+# with the server and the storefront apart, in the folder of the server
 cp node_modules/medusa-plugin-amazon-ses/storefront/* ../storefront/src/components/
 ```
 

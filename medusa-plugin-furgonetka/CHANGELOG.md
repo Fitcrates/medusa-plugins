@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fulfillments have the same numbers as on the rest of the order page
+
 ## 0.1.0
 
 First release.

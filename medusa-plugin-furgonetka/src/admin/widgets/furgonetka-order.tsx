@@ -98,10 +98,12 @@ const FurgonetkaOrderWidget = ({ data: order }: DetailWidgetProps<AdminOrder>) =
     }
   }
 
+  // Numbered as Medusa does it on the same page, where canceled ones count too.
+  const numberOf = (id: string) => (order.fulfillments ?? []).findIndex((entry) => entry.id === id) + 1
   const rows = state.fulfillments
     .map((entry, index) => ({
       ...entry,
-      number: index + 1,
+      number: numberOf(entry.id) || index + 1,
       shipment: state.shipments.find((sent) => sent.fulfillment_id === entry.id) ?? null,
     }))
     // One that went out another way doesn't need a label.

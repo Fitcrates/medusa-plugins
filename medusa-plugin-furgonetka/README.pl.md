@@ -89,7 +89,10 @@ Uzupełnij wagę i wymiary produktów. Gdy ich brakuje, używana jest domyślna 
 Wtyczka Medusy działa na serwerze i w panelu, więc sklep potrzebuje własnego elementu. Gotowy dla Reacta i Next.js jest w paczce: wyszukiwarka z listą najbliższych punktów, a gdy masz klucz, także mapa Furgonetki.
 
 ```bash
-# w folderze serwera Medusy; cel to Twój storefront
+# w projekcie z create-medusa-app, w jego głównym folderze
+cp node_modules/medusa-plugin-furgonetka/storefront/* apps/storefront/src/components/
+
+# gdy serwer i storefront są osobno, w folderze serwera
 cp node_modules/medusa-plugin-furgonetka/storefront/* ../storefront/src/components/
 ```
 
