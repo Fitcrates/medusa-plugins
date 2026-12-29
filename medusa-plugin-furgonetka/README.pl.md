@@ -72,6 +72,7 @@ Bez kluczy wtyczka jest wyłączona, a sklep startuje normalnie.
 1. Utwórz aplikację OAuth na [furgonetka.pl/api/aplikacje-oauth](https://furgonetka.pl/api/aplikacje-oauth). Adres powrotu to `https://<twój backend>/hooks/furgonetka/oauth/callback`; strona ustawień w panelu pokazuje go gotowego do skopiowania.
 2. Wpisz identyfikator i sekret aplikacji do zmiennych środowiskowych i uruchom Medusę ponownie.
 3. W panelu otwórz **Ustawienia, Furgonetka** i kliknij **Połącz konto**.
+4. Zaakceptuj regulaminy przewoźników, z których chcesz korzystać, na [furgonetka.pl/konto/regulaminy](https://furgonetka.pl/konto/regulaminy). Potwierdź też numer telefonu konta. Bez obu tych rzeczy Furgonetka nie sprzeda etykiety.
 
 Tokeny są zapisane w postaci zaszyfrowanej i odnawiają się same.
 
@@ -200,6 +201,7 @@ Workflow do użycia we własnym kodzie są w [wersji angielskiej](./README.md#wo
 
 ## Warto wiedzieć
 
+- Przewoźnicy pobierają gotówkę tylko za ubezpieczone paczki, więc przy pobraniu ubezpieczenie rośnie co najmniej do tej kwoty. Jest w cenie, którą potwierdzasz.
 - Furgonetka pobiera pieniądze z salda konta albo tak, jak mówi Twoja umowa. Wtyczka nie widzi danych płatniczych.
 - Zanim połączysz konto, ceny wyliczane pochodzą z publicznego cennika Furgonetki.
 - Etykiety zwrotne nie są tworzone.

@@ -72,6 +72,7 @@ Without the keys the plugin stays off and the shop starts as usual.
 1. Create an OAuth application at [furgonetka.pl/api/aplikacje-oauth](https://furgonetka.pl/api/aplikacje-oauth). The return address is `https://<your backend>/hooks/furgonetka/oauth/callback`; the settings page in the admin shows it ready to copy.
 2. Put the client ID and secret in the environment and restart Medusa.
 3. In the admin open **Settings, Furgonetka** and press **Connect the account**.
+4. Accept the terms of the carriers you want to use at [furgonetka.pl/konto/regulaminy](https://furgonetka.pl/konto/regulaminy). Also confirm the phone number of the account. Without both Furgonetka doesn't sell labels.
 
 The tokens are stored encrypted and renewed by themselves.
 
@@ -216,6 +217,7 @@ await orderFurgonetkaShipmentWorkflow(container).run({
 
 ## Good to know
 
+- Carriers collect cash only for insured parcels, so with cash on delivery the insurance is raised to at least that amount. It is in the price you confirm.
 - Furgonetka charges your account balance, or as your agreement with it says. The plugin never sees payment data.
 - Before the account is connected, calculated prices come from Furgonetka's public price list.
 - Return labels are not created.

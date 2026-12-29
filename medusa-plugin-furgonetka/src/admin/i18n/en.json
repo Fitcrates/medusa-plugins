@@ -31,6 +31,8 @@
     "ordering": "Furgonetka is still working on it. The status will change by itself.",
     "canceled": "The label is canceled",
     "estimated": "A product has no weight or size, so the default parcel is used. Check it: carriers charge extra for wrong data.",
+    "terms": "First accept this carrier's terms in your Furgonetka account, then order again.",
+    "openTerms": "Open the terms",
     "net": "{{price}} net",
     "cod": "Cash on delivery: {{price}}",
     "point": "Point {{code}}"

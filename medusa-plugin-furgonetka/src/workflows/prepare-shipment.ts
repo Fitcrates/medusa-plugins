@@ -3,7 +3,7 @@ import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/util
 import { createStep, createWorkflow, StepResponse, WorkflowResponse } from "@medusajs/framework/workflows-sdk"
 import { describe, FurgonetkaError, toMedusaError, type Issue } from "../lib/errors"
 import type { Parcel } from "../lib/options"
-import { packItems } from "../lib/parcels"
+import { insureCash, packItems } from "../lib/parcels"
 import { buildPayload, missingFields, type Address } from "../lib/payload"
 import { readChoice, type Delivery } from "../lib/services"
 import { shipments, type Shipment } from "../lib/shipments"
@@ -142,6 +142,7 @@ const prepareStep = createStep("prepare-furgonetka-shipment", async (input: Prep
 
     const pick = <K extends "point_id" | "contents" | "cod_amount">(key: K, fallback: Shipment[K]): Shipment[K] =>
       (changes[key] !== undefined ? changes[key] : (existing?.[key] ?? fallback)) as Shipment[K]
+    const cash = pick("cod_amount", null)
     const fields = {
       order_id: order.id,
       environment: options.environment,
@@ -149,10 +150,10 @@ const prepareStep = createStep("prepare-furgonetka-shipment", async (input: Prep
       service_id: null as number | null,
       delivery: choice.delivery,
       point_id: choice.delivery === "point" ? pick("point_id", typeof point === "string" ? point : null) : null,
-      parcels,
+      parcels: insureCash(parcels, cash),
       estimated: changes.parcels ? false : (existing?.estimated ?? packed.estimated),
       contents: pick("contents", null),
-      cod_amount: pick("cod_amount", null),
+      cod_amount: cash,
     }
 
     // A canceled shipment starts over as a new package.
@@ -169,9 +170,10 @@ const prepareStep = createStep("prepare-furgonetka-shipment", async (input: Prep
         serviceId,
         delivery: fields.delivery,
         pointId: fields.point_id,
-        parcels,
+        parcels: fields.parcels,
         contents: fields.contents,
-        reference: `#${order.display_id}`,
+        // Furgonetka refuses a "#" here.
+        reference: String(order.display_id),
         codAmount: fields.cod_amount,
       })
       let issues: Issue[] = missingFields(payload, fields.delivery)

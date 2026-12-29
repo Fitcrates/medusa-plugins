@@ -31,6 +31,8 @@
     "ordering": "Furgonetka jeszcze nad tym pracuje. Status zmieni się sam.",
     "canceled": "Etykieta anulowana",
     "estimated": "Któryś produkt nie ma wagi lub wymiarów, więc użyto domyślnej paczki. Sprawdź ją: za błędne dane przewoźnicy doliczają opłaty.",
+    "terms": "Najpierw zaakceptuj regulamin tego przewoźnika na swoim koncie Furgonetki, a potem zamów ponownie.",
+    "openTerms": "Otwórz regulaminy",
     "net": "{{price}} netto",
     "cod": "Pobranie: {{price}}",
     "point": "Punkt {{code}}"

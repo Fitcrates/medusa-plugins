@@ -1,5 +1,5 @@
 import { parseOptions, type FurgonetkaOptions } from "../options"
-import { packItems } from "../parcels"
+import { insureCash, packItems } from "../parcels"
 import { buildPayload, missingFields } from "../payload"
 import { customerPrice, fromPln } from "../pricing"
 import { decrypt, encrypt } from "../secrets"
@@ -54,6 +54,14 @@ describe("parcel", () => {
     expect(parcel).toEqual({ weight: 0.4, length: 30, width: 20, height: 15 })
     expect(estimated).toBe(true)
     expect(packItems([], options())).toMatchObject({ estimated: true, parcel: { weight: 1 } })
+  })
+
+  it("is insured for at least the cash to collect", () => {
+    const parcel = { weight: 1, length: 1, width: 1, height: 1 }
+    const values = (parcels: object[], cash: number | null) => insureCash(parcels as never, cash).map((entry) => entry.value)
+    expect(values([parcel, { ...parcel, value: 50 }], 129.5)).toEqual([79.5, 50])
+    expect(values([{ ...parcel, value: 200 }], 129.5)).toEqual([200])
+    expect(values([parcel], null)).toEqual([undefined])
   })
 
   it("reads kilograms and millimetres", () => {

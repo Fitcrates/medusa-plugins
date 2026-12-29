@@ -44,6 +44,13 @@ describe("client", () => {
     expect(await client.validate(payload)).toEqual([])
   })
 
+  it("waits while Furgonetka is still asking the carrier", async () => {
+    const checking = { status: 400, body: { errors: [{ path: "package.pickup.postcode", message: "Checking", code: "apiCall" }] } }
+    const api = fakeApi({ "POST /packages/validate": [checking, { status: 204 }] })
+    expect(await fakeClient(api).validate(payload)).toEqual([])
+    expect(api.calls).toHaveLength(2)
+  })
+
   it("tells an unknown outcome from a refusal", async () => {
     const outcome = (answer: Parameters<typeof fakeApi>[0][string]) =>
       fakeClient(fakeApi({ "PUT /order-commands/*": answer })).order("u", "1", "a6").catch((error) => error.code)

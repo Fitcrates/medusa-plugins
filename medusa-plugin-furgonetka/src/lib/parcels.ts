@@ -44,3 +44,10 @@ export function packItems(
     estimated: !weighed || !measured,
   }
 }
+
+/** Carriers collect cash only for a shipment insured for at least that much. */
+export function insureCash(parcels: Parcel[], cash: number | null | undefined): Parcel[] {
+  const [first, ...rest] = parcels
+  const missing = (cash ?? 0) - parcels.reduce((sum, parcel) => sum + (parcel.value ?? 0), 0)
+  return missing > 0 ? [{ ...first, value: Math.round(((first.value ?? 0) + missing) * 100) / 100 }, ...rest] : parcels
+}

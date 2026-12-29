@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from "node:timers/promises"
 import { FurgonetkaError, type Issue } from "./errors"
 import type { FurgonetkaOptions } from "./options"
 import type { PackagePayload } from "./payload"
@@ -40,6 +41,9 @@ export type Point = {
   cod: boolean
   opening_hours: Record<string, { start_hour: string; end_hour: string }> | null
 }
+
+/** Not a mistake: Furgonetka is asking the carrier about the postcode and will know in a moment. */
+const STILL_CHECKING = "apiCall"
 
 /** Gives the token to send; `refresh` asks for a new one after the old was refused. */
 export type TokenSource = (refresh?: boolean) => Promise<string>
@@ -212,13 +216,18 @@ export class FurgonetkaClient {
   /* Shipments */
 
   /** Furgonetka's own check of addresses and sizes. An empty list means it is fine. */
-  async validate(payload: PackagePayload): Promise<Issue[]> {
+  async validate(payload: PackagePayload, tries = 3): Promise<Issue[]> {
     try {
       await this.request("/packages/validate", { method: "POST", version: 2, body: payload })
       return []
     } catch (error) {
       if (error instanceof FurgonetkaError && error.code === "rejected") {
-        return error.issues.length ? error.issues : [{ path: "", message: error.message }]
+        const wrong = error.issues.filter((issue) => issue.code !== STILL_CHECKING)
+        if (error.issues.length && !wrong.length && tries > 1) {
+          await sleep(1500)
+          return this.validate(payload, tries - 1)
+        }
+        return wrong.length ? wrong : error.issues.length ? error.issues : [{ path: "", message: error.message }]
       }
       throw error
     }

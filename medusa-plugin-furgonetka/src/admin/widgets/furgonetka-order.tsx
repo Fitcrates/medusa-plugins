@@ -19,6 +19,9 @@ const COLORS = {
   canceled: "grey",
 } as const
 
+/** Furgonetka's message about the carrier's terms is meant for programmers, so only its link is used. */
+const termsUrl = (message: string) => message.match(/https:\/\/\S*furgonetka\.pl\/konto\/regulaminy/)?.[0]
+
 const FurgonetkaOrderWidget = ({ data: order }: DetailWidgetProps<AdminOrder>) => {
   const { t, i18n } = useTranslation("furgonetka")
   const client = useQueryClient()
@@ -53,7 +56,7 @@ const FurgonetkaOrderWidget = ({ data: order }: DetailWidgetProps<AdminOrder>) =
         toast.success(done)
       }
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.error(termsUrl(error.message) ? t("order.terms") : error.message),
     onSettled: () => client.invalidateQueries({ queryKey: key }),
   })
 
@@ -167,7 +170,16 @@ const FurgonetkaOrderWidget = ({ data: order }: DetailWidgetProps<AdminOrder>) =
             )}
             {[...new Set(messages)].map((message) => (
               <Text key={message} size="small" className="text-ui-fg-error">
-                {message}
+                {termsUrl(message) ? (
+                  <>
+                    {t("order.terms")}{" "}
+                    <a href={termsUrl(message)} target="_blank" rel="noreferrer" className="text-ui-fg-interactive">
+                      {t("order.openTerms")}
+                    </a>
+                  </>
+                ) : (
+                  message
+                )}
               </Text>
             ))}
             {shipment?.tracking?.map((entry) => (
