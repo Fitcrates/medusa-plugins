@@ -100,12 +100,23 @@ export class ShipmentStore {
     return row ?? null
   }
 
+  /** For a new row, so nobody sees it as an abandoned one before its maker gets to work. */
+  reserve(): { busy_token: string; busy_until: Date } {
+    return { busy_token: randomUUID(), busy_until: new Date(Date.now() + LEASE_MS) }
+  }
+
   /**
    * Gives one action the shipment for itself: preparing, buying, canceling and checking talk to Furgonetka
    * for many seconds, and each decides on what it read at the start. A row in the database, not a lock of
-   * Medusa, because the fulfillment provider can't reach the locking module.
+   * Medusa, because the fulfillment provider can't reach the locking module. A `ticket` from `reserve`
+   * lets in the one who made the row.
    */
-  async exclusive<T>(id: string, action: (shipment: Shipment) => Promise<T>, patience = QUEUE_MS): Promise<T> {
+  async exclusive<T>(
+    id: string,
+    action: (shipment: Shipment) => Promise<T>,
+    patience = QUEUE_MS,
+    ticket: string | null = null
+  ): Promise<T> {
     const busy_token = randomUUID()
     const deadline = Date.now() + patience
     let row: Shipment | undefined
@@ -113,7 +124,12 @@ export class ShipmentStore {
       ;[row] = await this.db()(TABLE)
         .where({ id })
         .whereNull("deleted_at")
-        .where((query) => query.whereNull("busy_until").orWhere("busy_until", "<", new Date()))
+        .where((query) => {
+          query.whereNull("busy_until").orWhere("busy_until", "<", new Date())
+          if (ticket) {
+            query.orWhere("busy_token", ticket)
+          }
+        })
         .update({ busy_token, busy_until: new Date(Date.now() + LEASE_MS) })
         .returning("*")
       if (row) {
@@ -420,19 +436,32 @@ export async function cancelShipment(core: FurgonetkaCore, shipment: Shipment): 
     throw new FurgonetkaError("rejected", "The carrier already has this parcel, so it can't be canceled")
   }
 
+  /** A label already canceled in the Furgonetka panel is refused too, and that is no failure. */
+  const refused = async (error: FurgonetkaError): Promise<Shipment> => {
+    const row = await store.move(id, ["ordered"], { cancel_uuid: null })
+    const seen = row && (await refreshShipment(core, row).catch(() => null))
+    if (seen?.status === "canceled") {
+      return seen
+    }
+    throw error
+  }
+
   const uuid = shipment.cancel_uuid ?? randomUUID()
   if (!shipment.cancel_uuid) {
     await store.move(id, ["ordered"], { cancel_uuid: uuid })
     try {
       await core.client.cancel(uuid, package_id!)
     } catch (error) {
-      if (!(error instanceof FurgonetkaError) || error.code !== "unknown_outcome") {
-        await store.move(id, ["ordered"], { cancel_uuid: null })
+      if (!(error instanceof FurgonetkaError)) {
         throw error
+      }
+      if (error.code !== "unknown_outcome") {
+        return refused(error)
       }
     }
   }
   const deadline = Date.now() + PATIENCE_MS
+  let lost = false
   while (Date.now() < deadline) {
     await sleep(700)
     const result = await core.client.cancelStatus(uuid).catch((error) => {
@@ -441,17 +470,20 @@ export async function cancelShipment(core: FurgonetkaCore, shipment: Shipment): 
       }
       return null
     })
+    // Right after sending it the command may still be on its way.
+    lost = result === "unknown"
     if (result === "unknown") {
-      await store.move(id, ["ordered"], { cancel_uuid: null })
-      throw new FurgonetkaError("rejected", "Furgonetka did not receive the cancellation. Try again")
+      continue
     }
     if (result?.status === "successful" && result.packageIds.includes(package_id!)) {
       return (await store.move(id, ["ordered"], { status: "canceled", error: null })) ?? store.get(id)
     }
     if (result && result.status !== "pending") {
-      await store.move(id, ["ordered"], { cancel_uuid: null })
-      throw new FurgonetkaError("rejected", "The carrier refused to cancel this shipment", result.issues)
+      return refused(new FurgonetkaError("rejected", "The carrier refused to cancel this shipment", result.issues))
     }
+  }
+  if (lost) {
+    return refused(new FurgonetkaError("rejected", "Furgonetka did not receive the cancellation. Try again"))
   }
   throw new FurgonetkaError("unknown_outcome", "Furgonetka is still canceling this shipment. Try again in a minute")
 }

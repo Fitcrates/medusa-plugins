@@ -172,6 +172,7 @@ const prepareStep = createStep("prepare-furgonetka-shipment", async (input: Prep
 
     // The row comes first, so two people preparing the same fulfillment work on one package.
     let saved = await store.find({ fulfillment_id: fulfillment.id })
+    const reserved = store.reserve()
     if (!saved) {
       try {
         const { id } = await service.createFurgonetkaShipments({
@@ -179,6 +180,7 @@ const prepareStep = createStep("prepare-furgonetka-shipment", async (input: Prep
           ...plan(null).fields,
           status: "problem",
           error: "The shipment was not prepared to the end. Save it again",
+          ...reserved,
         } as never)
         saved = await store.get(id)
       } catch (error) {
@@ -260,7 +262,7 @@ const prepareStep = createStep("prepare-furgonetka-shipment", async (input: Prep
         ...(result.package_id !== existing.package_id ? { order_uuid: null, order_sent_at: null } : {}),
       })
       return moved ?? store.get(existing.id)
-    })
+    }, undefined, reserved.busy_token)
     return new StepResponse(shipment)
   } catch (error) {
     throw toMedusaError(error)

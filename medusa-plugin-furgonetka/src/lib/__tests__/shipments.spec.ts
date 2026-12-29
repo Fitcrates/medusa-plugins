@@ -184,6 +184,16 @@ describe("canceling", () => {
     expect(shop.current()).toMatchObject({ status: "ordered", cancel_uuid: null })
   })
 
+  it("takes a refusal for done when the label was canceled in the panel", async () => {
+    const api = fakeApi({
+      "PUT /cancel-command/*": {},
+      "GET /cancel-command/*": { body: { status: "error" } },
+      "GET /packages/77": { body: { package_id: 77, state: "cancelled", parcels: [] } },
+    })
+    const shop = fakeShop(api, { status: "ordered" })
+    expect((await cancelShipment(shop.core, shop.current())).status).toBe("canceled")
+  })
+
   it("refuses once the parcel is on its way or being ordered", async () => {
     const shop = fakeShop(fakeApi({}), { status: "in_transit" })
     await expect(cancelShipment(shop.core, shop.current())).rejects.toThrow(/already has this parcel/)

@@ -64,6 +64,14 @@ withDatabase("in Postgres", () => {
     expect(most).toBe(1)
   })
 
+  it("keeps a new shipment for the one who made it", async () => {
+    const reserved = store.reserve()
+    await add("a", reserved as Partial<Shipment>)
+    await expect(store.exclusive("a", async () => 1, 0)).rejects.toThrow(/not finished/)
+    expect(await store.exclusive("a", async (row) => row.id, 0, reserved.busy_token)).toBe("a")
+    expect(await store.exclusive("a", async (row) => row.id, 0)).toBe("a")
+  })
+
   it("doesn't wait when told so, and gives the shipment back after an error", async () => {
     await add("a")
     await store.exclusive("a", async () => {

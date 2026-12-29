@@ -56,6 +56,21 @@ describe("client", () => {
     expect(await outcome(200)).toBe("unknown_outcome")
   })
 
+  // Copied from the sandbox.
+  it("knows a missing command and a missing package from their codes", async () => {
+    const missing = (code: string, path: string) => ({ status: 400, body: { errors: [{ path, message: "…", details: "", code }] } })
+    const client = fakeClient(
+      fakeApi({
+        "GET /order-commands/*": missing("commandNotExists", "/uuid"),
+        "GET /cancel-command/*": missing("commandNotExists", "/uuid"),
+        "GET /packages/*": missing("packageOwner", "/package_id"),
+      })
+    )
+    await expect(client.orderStatus("u")).rejects.toMatchObject({ code: "not_found" })
+    await expect(client.cancelStatus("u")).rejects.toMatchObject({ code: "not_found" })
+    await expect(client.package("7")).rejects.toMatchObject({ code: "not_found" })
+  })
+
   it("turns validation errors into a list", async () => {
     const api = fakeApi({
       "POST /packages/validate": [

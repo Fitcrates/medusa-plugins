@@ -360,6 +360,9 @@ export class FurgonetkaClient {
   }
 }
 
+/** How Furgonetka says "no such command" and "no such package": with a 400, not a 404. */
+const MISSING = ["commandNotExists", "packageOwner"]
+
 async function failure(response: Response): Promise<FurgonetkaError> {
   const data: any = await response.json().catch(() => null)
   const issues = readIssues(data)
@@ -367,7 +370,7 @@ async function failure(response: Response): Promise<FurgonetkaError> {
   switch (true) {
     case response.status === 401:
       return new FurgonetkaError("unauthorized", "Furgonetka refused the connection. Connect the account again")
-    case response.status === 404:
+    case response.status === 404 || issues.some((issue) => MISSING.includes(issue.code ?? "")):
       return new FurgonetkaError("not_found", message ?? "Furgonetka doesn't know this shipment")
     case response.status === 409:
       return new FurgonetkaError(
