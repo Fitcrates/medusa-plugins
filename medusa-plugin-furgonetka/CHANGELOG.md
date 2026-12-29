@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.1
 
 - Fulfillments have the same numbers as on the rest of the order page
 

@@ -1,6 +1,6 @@
 {
   "name": "medusa-plugin-amazon-ses",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Amazon SES for Medusa v2: transactional emails plus a newsletter with double opt-in, campaigns, bounce handling and one-click unsubscribe.",
   "license": "MIT",
   "author": {

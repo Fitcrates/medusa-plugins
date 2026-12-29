@@ -6,7 +6,7 @@ import type { AddSubscriber, ListSubscribers } from "../../../validators"
 
 export async function GET(req: MedusaRequest, res: MedusaResponse) {
   const { limit, offset, q, status } = req.validatedQuery as ListSubscribers
-  const [subscribers, count] = await moduleOf(req).listAndCountNewsletterSubscribers(
+  const [subscribers, count] = await moduleOf(req).listAndCountSesNewsletterSubscribers(
     { ...(q ? { q } : {}), ...(status ? { status } : {}) },
     {
       // Without the tokens: they work as a key to somebody's subscription.

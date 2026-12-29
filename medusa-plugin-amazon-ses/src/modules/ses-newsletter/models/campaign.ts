@@ -1,6 +1,6 @@
 import { model } from "@medusajs/framework/utils"
 
-export const NewsletterCampaign = model
+export const SesNewsletterCampaign = model
   .define("ses_newsletter_campaign", {
     id: model.id({ prefix: "nlcmp" }).primaryKey(),
     subject: model.text(),

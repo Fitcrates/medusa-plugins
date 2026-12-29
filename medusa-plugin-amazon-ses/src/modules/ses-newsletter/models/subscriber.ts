@@ -1,6 +1,6 @@
 import { model } from "@medusajs/framework/utils"
 
-export const NewsletterSubscriber = model
+export const SesNewsletterSubscriber = model
   .define("ses_newsletter_subscriber", {
     id: model.id({ prefix: "nlsub" }).primaryKey(),
     /** Lower case. */

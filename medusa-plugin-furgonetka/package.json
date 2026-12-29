@@ -1,6 +1,6 @@
 {
   "name": "medusa-plugin-furgonetka",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Furgonetka.pl shipping for Medusa v2: InPost, DPD, DHL, ORLEN Paczka, Pocztex, UPS, GLS and FedEx from one account, with pickup points, live prices, labels and tracking.",
   "license": "MIT",
   "author": {

@@ -6,7 +6,7 @@ import type { ListCampaigns, SaveCampaign } from "../../../validators"
 export async function GET(req: MedusaRequest, res: MedusaResponse) {
   const service = moduleOf(req)
   const { limit, offset } = req.validatedQuery as ListCampaigns
-  const [campaigns, count] = await service.listAndCountNewsletterCampaigns(
+  const [campaigns, count] = await service.listAndCountSesNewsletterCampaigns(
     {},
     {
       select: ["id", "subject", "locale", "status", "scheduled_at", "started_at", "finished_at", "note", "created_at"],
@@ -21,6 +21,6 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
 
 export async function POST(req: MedusaRequest<SaveCampaign>, res: MedusaResponse) {
   const input = req.validatedBody
-  const campaign = await moduleOf(req).createNewsletterCampaigns({ ...input, locale: normalizeLocale(input.locale) })
+  const campaign = await moduleOf(req).createSesNewsletterCampaigns({ ...input, locale: normalizeLocale(input.locale) })
   res.json({ campaign })
 }

@@ -14,7 +14,7 @@ export default async function sesNewsletterSendJob(container: MedusaContainer) {
   await service.newsletter
     .sendWaitingConfirmations(Date.now() + 20_000)
     .catch((error) => logger.error(`Newsletter: confirmations were not sent: ${error.message}`))
-  const [waiting] = await service.listNewsletterCampaigns({ status: ["scheduled", "sending"] }, { take: 1, select: ["id"] })
+  const [waiting] = await service.listSesNewsletterCampaigns({ status: ["scheduled", "sending"] }, { take: 1, select: ["id"] })
   if (!waiting) {
     return
   }

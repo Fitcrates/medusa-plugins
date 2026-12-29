@@ -2,16 +2,16 @@ import type { Knex } from "@medusajs/framework/mikro-orm/knex"
 import type { Logger } from "@medusajs/framework/types"
 import { MedusaService } from "@medusajs/framework/utils"
 import { Newsletter } from "../../lib/newsletter"
-import { NewsletterCampaign } from "./models/campaign"
-import { NewsletterDelivery } from "./models/delivery"
-import { NewsletterSubscriber } from "./models/subscriber"
+import { SesNewsletterCampaign } from "./models/campaign"
+import { SesNewsletterDelivery } from "./models/delivery"
+import { SesNewsletterSubscriber } from "./models/subscriber"
 
 type Dependencies = { logger: Logger; __pg_connection__: Knex }
 
 export default class SesNewsletterModuleService extends MedusaService({
-  NewsletterSubscriber,
-  NewsletterCampaign,
-  NewsletterDelivery,
+  SesNewsletterSubscriber,
+  SesNewsletterCampaign,
+  SesNewsletterDelivery,
 }) {
   readonly newsletter: Newsletter
 

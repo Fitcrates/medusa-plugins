@@ -315,6 +315,16 @@ To test bounces and complaints without harm, write to `bounce@simulator.amazonse
 - Deleting a subscriber removes them for good. Results of campaigns hold no addresses, also in the reasons of failures.
 - When a customer with an account is deleted in Medusa, their subscription is deleted too.
 
+If customers can download their data from your shop, add the subscription to it (from version 0.1.1):
+
+```ts
+const { data } = await query.graph({
+  entity: "ses_newsletter_subscriber",
+  fields: ["status", "source", "consent_text", "consented_at", "confirmed_at", "unsubscribed_at"],
+  filters: { email: customer.email.toLowerCase() },
+})
+```
+
 With more than one instance of Medusa, use a locking module that is shared between them (Redis or Postgres).
 
 ## License

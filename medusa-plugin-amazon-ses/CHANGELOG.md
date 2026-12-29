@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1
+
+- `query.graph` can read `ses_newsletter_subscriber`, `ses_newsletter_campaign` and `ses_newsletter_delivery`. The generated methods of the module's service got the matching names, so `listNewsletterSubscribers` is now `listSesNewsletterSubscribers`
+- The README has the right path of the storefront files for projects from create-medusa-app
+
 ## 0.1.0
 
 First release.

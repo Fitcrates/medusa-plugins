@@ -20,7 +20,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   })
   res.write(`${COLUMNS.join(",")}\n`)
   for (let last = ""; ; ) {
-    const rows = await service.listNewsletterSubscribers(last ? { id: { $gt: last } } : {}, {
+    const rows = await service.listSesNewsletterSubscribers(last ? { id: { $gt: last } } : {}, {
       select: ["id", ...COLUMNS],
       order: { id: "ASC" },
       take: PAGE,

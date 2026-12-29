@@ -1,7 +1,7 @@
 import { model } from "@medusajs/framework/utils"
 
 /** One campaign to one subscriber. It holds no address, so deleting a subscriber leaves only numbers. */
-export const NewsletterDelivery = model
+export const SesNewsletterDelivery = model
   .define("ses_newsletter_delivery", {
     id: model.id({ prefix: "nldel" }).primaryKey(),
     campaign_id: model.text(),

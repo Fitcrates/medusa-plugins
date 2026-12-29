@@ -289,6 +289,16 @@ Zwroty i skargi przetestujesz bez szkody, pisząc na `bounce@simulator.amazonses
 - Usunięcie subskrybenta jest trwałe. Wyniki kampanii nie zawierają adresów, także w opisach błędów.
 - Gdy klient z kontem zostaje usunięty w Medusie, znika też jego zapis.
 
+Jeśli klient może pobrać ze sklepu swoje dane, dołącz do nich zapis (od wersji 0.1.1):
+
+```ts
+const { data } = await query.graph({
+  entity: "ses_newsletter_subscriber",
+  fields: ["status", "source", "consent_text", "consented_at", "confirmed_at", "unsubscribed_at"],
+  filters: { email: customer.email.toLowerCase() },
+})
+```
+
 Przy kilku instancjach Medusy użyj wspólnego modułu blokad (Redis albo Postgres).
 
 ## Licencja
